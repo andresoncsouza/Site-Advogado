@@ -75,7 +75,21 @@ function renderizarDocumentos() {
 
 async function abrirModalDocumento() {
     document.getElementById('formDocumento').reset();
-    await popularSelectClientes('doc_cliente_id');
+    const select = document.getElementById('doc_cliente_id');
+    select.innerHTML = '<option value="">Carregando clientes...</option>';
+
+    const { data, error } = await supabaseClient
+        .from('clientes')
+        .select('id, nome_razao_social')
+        .order('nome_razao_social', { ascending: true });
+
+    if (error) {
+        select.innerHTML = '<option value="">Erro ao carregar clientes</option>';
+    } else {
+        select.innerHTML = '<option value="">Selecione um cliente...</option>' +
+            (data || []).map(c => `<option value="${c.id}">${c.nome_razao_social}</option>`).join('');
+    }
+
     document.getElementById('modalDocumento').classList.add('open');
 }
 
