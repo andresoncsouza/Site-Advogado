@@ -1,7 +1,8 @@
 // crm/js/crm-fase-d.js
-// Módulo: Cofre Privado de Documentos (Supabase Storage + Links Assinados)
+// Módulo: Cofre Privado de Documentos com Leitor de PDF Integrado
 
 let cacheDocumentos = [];
+let documentoSelecionadoId = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.nav-item').forEach(item => {
@@ -31,7 +32,7 @@ async function carregarDocumentos() {
 function renderizarDocumentos() {
     const texto = (document.getElementById('filtroDocTexto')?.value || '').toLowerCase();
     const categoria = document.getElementById('filtroDocCategoria')?.value || '';
-    const tbody = document.getElementById('tabelaDocumentosBody');
+    const container = document.getElementById('listaDocumentosLateral');
 
     const filtrados = cacheDocumentos.filter(d => {
         const nomeCli = (d.clientes?.nome_razao_social || '').toLowerCase();
@@ -44,33 +45,82 @@ function renderizarDocumentos() {
     });
 
     if (filtrados.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhum documento encontrado no cofre.</td></tr>';
+        container.innerHTML = '<div class="empty-state">Nenhum documento encontrado no cofre.</div>';
         return;
     }
 
-    tbody.innerHTML = filtrados.map(d => {
-        const tamanhoKB = d.tamanho_bytes ? (d.tamanho_bytes / 1024).toFixed(1) + ' KB' : '-';
+    container.innerHTML = filtrados.map(d => {
+        const ativo = d.id === documentoSelecionadoId ? 'active' : '';
+        const dataFormatada = new Date(d.criado_em).toLocaleDateString('pt-BR');
         return `
-            <tr>
-                <td>
-                    <i class="fa-solid fa-file-lines" style="color:var(--gold-primary); margin-right:6px;"></i>
-                    <strong>${d.nome_arquivo}</strong>
-                </td>
-                <td>${d.clientes?.nome_razao_social || '-'}</td>
-                <td><span class="badge badge-ativo">${d.categoria}</span></td>
-                <td>${tamanhoKB}</td>
-                <td>${new Date(d.criado_em).toLocaleString('pt-BR')}</td>
-                <td style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button class="btn btn-gold btn-sm" onclick="baixarDocumentoSeguro('${d.caminho_storage}')">
-                        <i class="fa-solid fa-lock-open"></i> Abrir
-                    </button>
-                    ${usuarioAtual && usuarioAtual.perfil === 'administrador'
-                        ? `<button class="btn btn-danger btn-sm" onclick="excluirDocumento('${d.id}', '${d.caminho_storage}', '${(d.nome_arquivo || '').replace(/'/g, "\\'")}')" title="Excluir"><i class="fa-solid fa-trash"></i></button>`
-                        : ''}
-                </td>
-            </tr>
+            <div class="doc-item ${ativo}" onclick="visualizarDocumentoInterno('${d.id}')">
+                <div class="doc-item-title">
+                    <i class="fa-solid fa-file-pdf" style="color:var(--gold-primary);"></i>
+                    <span>${d.nome_arquivo}</span>
+                </div>
+                <div class="doc-item-meta">
+                    <span>${d.clientes?.nome_razao_social || '-'}</span>
+                    <span>${d.categoria} • ${dataFormatada}</span>
+                </div>
+            </div>
         `;
     }).join('');
+}
+
+async function visualizarDocumentoInterno(id) {
+    const doc = cacheDocumentos.find(d => d.id === id);
+    if (!doc) return;
+
+    documentoSelecionadoId = id;
+    renderizarDocumentos();
+
+    const tituloEl = document.getElementById('viewerDocTitulo');
+    const metaEl = document.getElementById('viewerDocMeta');
+    const acoesEl = document.getElementById('viewerDocAcoes');
+    const containerEl = document.getElementById('viewerDocContainer');
+
+    const tamanhoKB = doc.tamanho_bytes ? (doc.tamanho_bytes / 1024).toFixed(1) + ' KB' : '-';
+    tituloEl.textContent = doc.nome_arquivo;
+    metaEl.textContent = `${doc.clientes?.nome_razao_social || 'Sem cliente'} • ${doc.categoria} • ${tamanhoKB}`;
+    acoesEl.innerHTML = '';
+    containerEl.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i> Carregando PDF seguro...</div>';
+
+    const { data, error } = await supabaseClient.storage
+        .from('documentos-clientes')
+        .createSignedUrl(doc.caminho_storage, 300); // Link privado válido por 5 minutos
+
+    if (error || !data?.signedUrl) {
+        containerEl.innerHTML = `<div class="empty-state">Erro ao carregar PDF: ${error?.message || 'Tente novamente.'}</div>`;
+        return;
+    }
+
+    const urlAssinada = data.signedUrl;
+
+    acoesEl.innerHTML = `
+        <a href="${urlAssinada}" target="_blank" class="btn btn-gold btn-sm">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Nova Aba / Baixar
+        </a>
+        ${usuarioAtual && usuarioAtual.perfil === 'administrador'
+            ? `<button class="btn btn-danger btn-sm" onclick="excluirDocumento('${doc.id}', '${doc.caminho_storage}', '${(doc.nome_arquivo || '').replace(/'/g, "\\'")}')">
+                    <i class="fa-solid fa-trash"></i> Excluir
+               </button>`
+            : ''}
+    `;
+
+    containerEl.innerHTML = `<iframe src="${urlAssinada}" title="${doc.nome_arquivo}"></iframe>`;
+}
+
+function limparVisualizador() {
+    documentoSelecionadoId = null;
+    document.getElementById('viewerDocTitulo').textContent = 'Selecione um documento';
+    document.getElementById('viewerDocMeta').textContent = 'Clique em um arquivo à esquerda para ler aqui no painel.';
+    document.getElementById('viewerDocAcoes').innerHTML = '';
+    document.getElementById('viewerDocContainer').innerHTML = `
+        <div class="empty-state">
+            <i class="fa-regular fa-file-pdf" style="font-size: 2.5rem; margin-bottom: 10px; display: block; color: var(--gold-primary);"></i>
+            Nenhum PDF aberto no momento.
+        </div>
+    `;
 }
 
 async function abrirModalDocumento() {
@@ -102,17 +152,16 @@ async function enviarDocumento(e) {
     const arquivo = fileInput.files[0];
 
     if (!arquivo) return alert('Selecione um arquivo para enviar.');
-if (arquivo.type !== 'application/pdf' && !arquivo.name.toLowerCase().endsWith('.pdf')) {
+    if (arquivo.type !== 'application/pdf' && !arquivo.name.toLowerCase().endsWith('.pdf')) {
         return alert('Apenas arquivos em formato PDF (.pdf) são permitidos.');
     }
+
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando ao Cofre...';
 
-    // Remove acentos e espaços do nome para evitar erro no Storage
     const nomeLimpo = arquivo.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]/g, '_');
     const caminhoStorage = `${clienteId}/${Date.now()}_${nomeLimpo}`;
 
-    // 1. Upload para o bucket privado
     const { error: uploadError } = await supabaseClient.storage
         .from('documentos-clientes')
         .upload(caminhoStorage, arquivo, { upsert: false });
@@ -124,17 +173,16 @@ if (arquivo.type !== 'application/pdf' && !arquivo.name.toLowerCase().endsWith('
         return;
     }
 
-    // 2. Registro dos metadados na tabela documentos
-    const { error: dbError } = await supabaseClient.from('documentos').insert({
+    const { data: inserido, error: dbError } = await supabaseClient.from('documentos').insert({
         cliente_id: clienteId,
         nome_arquivo: arquivo.name,
         categoria: categoria,
         caminho_storage: caminhoStorage,
         tamanho_bytes: arquivo.size,
-        tipo_mime: arquivo.type || 'application/octet-stream',
+        tipo_mime: arquivo.type || 'application/pdf',
         versao: 1,
         enviado_por: usuarioAtual.id
-    });
+    }).select().single();
 
     if (dbError) {
         alert('Arquivo enviado, mas houve erro ao registrar no banco: ' + dbError.message);
@@ -143,22 +191,13 @@ if (arquivo.type !== 'application/pdf' && !arquivo.name.toLowerCase().endsWith('
         fecharModal('modalDocumento');
         await carregarDocumentos();
         await carregarDashboard();
+        if (inserido?.id) {
+            await visualizarDocumentoInterno(inserido.id);
+        }
     }
 
     btn.disabled = false;
     btn.innerHTML = 'Enviar para o Cofre';
-}
-
-async function baixarDocumentoSeguro(caminhoStorage) {
-    const { data, error } = await supabaseClient.storage
-        .from('documentos-clientes')
-        .createSignedUrl(caminhoStorage, 60); // Link privado válido por 60 segundos
-
-    if (error || !data?.signedUrl) {
-        return alert('Erro ao gerar link seguro de acesso: ' + (error?.message || 'Tente novamente.'));
-    }
-
-    window.open(data.signedUrl, '_blank');
 }
 
 async function excluirDocumento(id, caminhoStorage, nomeArquivo) {
@@ -168,13 +207,13 @@ async function excluirDocumento(id, caminhoStorage, nomeArquivo) {
 
     if (!confirm(`Deseja EXCLUIR DEFINITIVAMENTE o documento "${nomeArquivo}" do cofre?`)) return;
 
-    // Remove do Storage e do Banco
     await supabaseClient.storage.from('documentos-clientes').remove([caminhoStorage]);
     const { error } = await supabaseClient.from('documentos').delete().eq('id', id);
 
     if (error) return alert('Erro ao excluir registro: ' + error.message);
 
     await registrarLogManual('DELETE', 'documentos', id, { arquivo_excluido: nomeArquivo });
+    if (documentoSelecionadoId === id) limparVisualizador();
     await carregarDocumentos();
     await carregarDashboard();
 }
