@@ -102,7 +102,9 @@ async function enviarDocumento(e) {
     const arquivo = fileInput.files[0];
 
     if (!arquivo) return alert('Selecione um arquivo para enviar.');
-
+if (arquivo.type !== 'application/pdf' && !arquivo.name.toLowerCase().endsWith('.pdf')) {
+        return alert('Apenas arquivos em formato PDF (.pdf) são permitidos.');
+    }
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando ao Cofre...';
 
