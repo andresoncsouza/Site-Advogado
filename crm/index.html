@@ -234,14 +234,17 @@
             </section>
 
             <!-- 7. DOCUMENTOS (COFRE PRIVADO) -->
+            <!-- 7. DOCUMENTOS (COFRE PRIVADO COM LEITOR INTEGRADO) -->
             <section class="view-section" id="view-documentos">
                 <div class="page-header">
                     <h1>Cofre Privado de Documentos</h1>
-                    <button class="btn btn-gold" onclick="abrirModalDocumento()"><i class="fa-solid fa-cloud-arrow-up"></i> Enviar Documento</button>
+                    <button class="btn btn-gold" onclick="abrirModalDocumento()"><i class="fa-solid fa-cloud-arrow-up"></i> Enviar PDF</button>
                 </div>
-                <div class="panel-card">
-                    <div class="filters-bar">
-                        <input type="text" id="filtroDocTexto" class="form-control" style="flex:1; min-width:220px;" placeholder="Pesquisar por nome do arquivo, cliente ou categoria...">
+
+                <div class="doc-workspace">
+                    <!-- LADO ESQUERDO: FILTROS E LISTA DE ARQUIVOS -->
+                    <div class="panel-card doc-sidebar-panel">
+                        <input type="text" id="filtroDocTexto" class="form-control" placeholder="Buscar arquivo ou cliente..." style="margin-bottom: 10px;">
                         <select id="filtroDocCategoria" class="form-control">
                             <option value="">Todas as Categorias</option>
                             <option value="Procuração">Procuração</option>
@@ -252,21 +255,26 @@
                             <option value="Decisão / Sentença">Decisão / Sentença</option>
                             <option value="Outros">Outros</option>
                         </select>
+                        <div id="listaDocumentosLateral" class="doc-list-container">
+                            <div class="empty-state">Nenhum documento encontrado.</div>
+                        </div>
                     </div>
-                    <div class="table-responsive">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Arquivo</th>
-                                    <th>Cliente</th>
-                                    <th>Categoria</th>
-                                    <th>Tamanho</th>
-                                    <th>Enviado em</th>
-                                    <th>Ações</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tabelaDocumentosBody"></tbody>
-                        </table>
+
+                    <!-- LADO DIREITO: BOTÕES NO TOPO + LEITOR DE PDF -->
+                    <div class="panel-card doc-viewer-panel">
+                        <div class="doc-viewer-toolbar">
+                            <div class="doc-viewer-info">
+                                <h3 id="viewerDocTitulo">Selecione um documento</h3>
+                                <small id="viewerDocMeta">Clique em um arquivo à esquerda para ler aqui no painel.</small>
+                            </div>
+                            <div class="doc-viewer-actions" id="viewerDocAcoes"></div>
+                        </div>
+                        <div class="doc-viewer-body" id="viewerDocContainer">
+                            <div class="empty-state">
+                                <i class="fa-regular fa-file-pdf" style="font-size: 2.5rem; margin-bottom: 10px; display: block; color: var(--gold-primary);"></i>
+                                Nenhum PDF aberto no momento.
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
