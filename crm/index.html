@@ -118,19 +118,136 @@
                 </div>
             </section>
 
-            <!-- MÓDULOS DA FASE C, D e E (Preparados para integração imediata) -->
-            <section class="view-section" id="view-atendimentos"><div class="page-header"><h1>Atendimentos</h1></div><div class="panel-card empty-state">Módulo de Atendimentos será ativado na Fase C (próximo passo).</div></section>
-            <section class="view-section" id="view-protocolos"><div class="page-header"><h1>Protocolos</h1></div><div class="panel-card empty-state">Módulo de Protocolos será ativado na Fase C (próximo passo).</div></section>
-            <section class="view-section" id="view-demandas"><div class="page-header"><h1>Demandas Jurídicas</h1></div><div class="panel-card empty-state">Módulo de Demandas Jurídicas será ativado na Fase C (próximo passo).</div></section>
-            <section class="view-section" id="view-processos"><div class="page-header"><h1>Processos</h1></div><div class="panel-card empty-state">Módulo de Processos será ativado na Fase C (próximo passo).</div></section>
-            <section class="view-section" id="view-documentos"><div class="page-header"><h1>Gestão Documental</h1></div><div class="panel-card empty-state">Módulo de Documentos Privados será ativado na Fase D.</div></section>
-            <section class="view-section" id="view-auditoria"><div class="page-header"><h1>Histórico e Auditoria</h1></div><div class="panel-card"><div id="listaAuditoria" class="empty-state">Carregando registros imutáveis...</div></div></section>
+            <!-- 3. ATENDIMENTOS -->
+            <section class="view-section" id="view-atendimentos">
+                <div class="page-header">
+                    <h1>Atendimentos (Timeline)</h1>
+                    <button class="btn btn-gold" onclick="abrirModalAtendimento()"><i class="fa-solid fa-plus"></i> Registrar Atendimento</button>
+                </div>
+                <div class="panel-card">
+                    <div class="filters-bar">
+                        <input type="text" id="filtroAtdTexto" class="form-control" style="flex:1; min-width:220px;" placeholder="Pesquisar por cliente, assunto ou área jurídica...">
+                        <select id="filtroAtdStatus" class="form-control">
+                            <option value="">Todos os Status</option>
+                            <option value="aberto">Aberto</option>
+                            <option value="em_andamento">Em Andamento</option>
+                            <option value="aguardando_cliente">Aguardando Cliente</option>
+                            <option value="concluido">Concluído</option>
+                            <option value="arquivado">Arquivado</option>
+                        </select>
+                    </div>
+                    <div id="timelineAtendimentos"></div>
+                </div>
+            </section>
+
+            <!-- 4. PROTOCOLOS -->
+            <section class="view-section" id="view-protocolos">
+                <div class="page-header">
+                    <h1>Protocolos de Atendimento</h1>
+                </div>
+                <div class="panel-card">
+                    <div class="filters-bar">
+                        <input type="text" id="filtroProtTexto" class="form-control" style="flex:1; min-width:220px;" placeholder="Pesquisar por nº do protocolo (ex: ATD-2026-000001), cliente ou assunto...">
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nº Protocolo</th>
+                                    <th>Cliente</th>
+                                    <th>Área</th>
+                                    <th>Assunto</th>
+                                    <th>Data / Hora</th>
+                                    <th>Comprovante</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelaProtocolosBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. DEMANDAS JURÍDICAS -->
+            <section class="view-section" id="view-demandas">
+                <div class="page-header">
+                    <h1>Demandas Jurídicas</h1>
+                    <button class="btn btn-gold" onclick="abrirModalDemanda()"><i class="fa-solid fa-plus"></i> Nova Demanda</button>
+                </div>
+                <div class="panel-card">
+                    <div class="filters-bar">
+                        <input type="text" id="filtroDemTexto" class="form-control" style="flex:1; min-width:220px;" placeholder="Pesquisar por demanda, cliente ou área do direito...">
+                        <select id="filtroDemStatus" class="form-control">
+                            <option value="">Todos os Status</option>
+                            <option value="novo">Novo</option>
+                            <option value="analise">Em Análise</option>
+                            <option value="aguardando_documentos">Aguardando Documentos</option>
+                            <option value="em_andamento">Em Andamento</option>
+                            <option value="aguardando_cliente">Aguardando Cliente</option>
+                            <option value="concluido">Concluído</option>
+                            <option value="arquivado">Arquivado</option>
+                        </select>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Demanda</th>
+                                    <th>Cliente</th>
+                                    <th>Área do Direito</th>
+                                    <th>Prazo</th>
+                                    <th>Status</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelaDemandasBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. PROCESSOS -->
+            <section class="view-section" id="view-processos">
+                <div class="page-header">
+                    <h1>Processos Judiciais e Administrativos</h1>
+                    <button class="btn btn-gold" onclick="abrirModalProcesso()"><i class="fa-solid fa-plus"></i> Cadastrar Processo</button>
+                </div>
+                <div class="panel-card">
+                    <div class="filters-bar">
+                        <input type="text" id="filtroProcTexto" class="form-control" style="flex:1; min-width:220px;" placeholder="Pesquisar por nº CNJ, cliente, tribunal ou parte contrária...">
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Número CNJ / Tipo</th>
+                                    <th>Cliente</th>
+                                    <th>Tribunal / Vara</th>
+                                    <th>Parte Contrária</th>
+                                    <th>Status</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelaProcessosBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7. DOCUMENTOS (FASE D) -->
+            <section class="view-section" id="view-documentos">
+                <div class="page-header"><h1>Gestão Documental</h1></div>
+                <div class="panel-card empty-state">Cofre de Documentos Privados será ativado na Fase D (próximo passo).</div>
+            </section>
+
+            <!-- 8. AUDITORIA -->
+            <section class="view-section" id="view-auditoria">
+                <div class="page-header"><h1>Histórico e Auditoria</h1></div>
+                <div class="panel-card"><div id="listaAuditoria" class="empty-state">Carregando registros imutáveis...</div></div>
+            </section>
 
             <!-- 9. USUÁRIOS E PERMISSÕES -->
             <section class="view-section" id="view-usuarios">
-                <div class="page-header">
-                    <h1>Usuários e Permissões</h1>
-                </div>
+                <div class="page-header"><h1>Usuários e Permissões</h1></div>
                 <div class="panel-card">
                     <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 16px;">
                         Para adicionar um novo membro à equipe com senha segura, crie o acesso em <strong>Supabase → Authentication → Users</strong> e gerencie o perfil e permissões abaixo.
@@ -165,93 +282,29 @@
             <form id="formCliente">
                 <input type="hidden" id="cli_id">
                 <div class="form-grid">
-                    <div class="form-group">
-                        <label>Tipo de Pessoa *</label>
-                        <select id="cli_tipo" class="form-control" required>
-                            <option value="PF">Pessoa Física (PF)</option>
-                            <option value="PJ">Pessoa Jurídica (PJ)</option>
-                        </select>
-                    </div>
-                    <div class="form-group" style="grid-column: span 2;">
-                        <label>Nome Completo / Razão Social *</label>
-                        <input type="text" id="cli_nome" class="form-control" required>
-                    </div>
-                    <div class="form-group">
-                        <label>CPF / CNPJ *</label>
-                        <input type="text" id="cli_cpf_cnpj" class="form-control" required placeholder="Somente números ou formatado">
-                    </div>
-                    <div class="form-group">
-                        <label>RG / Inscrição Estadual</label>
-                        <input type="text" id="cli_rg" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>Data de Nascimento</label>
-                        <input type="date" id="cli_nascimento" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>Telefone</label>
-                        <input type="text" id="cli_telefone" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>WhatsApp</label>
-                        <input type="text" id="cli_whatsapp" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>E-mail</label>
-                        <input type="email" id="cli_email" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>CEP</label>
-                        <input type="text" id="cli_cep" class="form-control">
-                    </div>
-                    <div class="form-group" style="grid-column: span 2;">
-                        <label>Endereço</label>
-                        <input type="text" id="cli_endereco" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>Número</label>
-                        <input type="text" id="cli_numero" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>Complemento</label>
-                        <input type="text" id="cli_complemento" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>Bairro</label>
-                        <input type="text" id="cli_bairro" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>Cidade</label>
-                        <input type="text" id="cli_cidade" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>Estado (UF)</label>
-                        <input type="text" id="cli_estado" class="form-control" maxlength="2" placeholder="PR">
-                    </div>
-                    <div class="form-group">
-                        <label>Profissão</label>
-                        <input type="text" id="cli_profissao" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>Estado Civil</label>
-                        <input type="text" id="cli_estado_civil" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label>Status</label>
-                        <select id="cli_status" class="form-control">
-                            <option value="ativo">Ativo</option>
-                            <option value="inativo">Inativo</option>
-                            <option value="arquivado">Arquivado</option>
-                        </select>
-                    </div>
-                    <div class="form-group form-full">
-                        <label>Observações Internas</label>
-                        <textarea id="cli_obs" class="form-control" rows="3"></textarea>
-                    </div>
+                    <div class="form-group"><label>Tipo de Pessoa *</label><select id="cli_tipo" class="form-control" required><option value="PF">Pessoa Física (PF)</option><option value="PJ">Pessoa Jurídica (PJ)</option></select></div>
+                    <div class="form-group" style="grid-column: span 2;"><label>Nome Completo / Razão Social *</label><input type="text" id="cli_nome" class="form-control" required></div>
+                    <div class="form-group"><label>CPF / CNPJ *</label><input type="text" id="cli_cpf_cnpj" class="form-control" required></div>
+                    <div class="form-group"><label>RG / Inscrição Estadual</label><input type="text" id="cli_rg" class="form-control"></div>
+                    <div class="form-group"><label>Data de Nascimento</label><input type="date" id="cli_nascimento" class="form-control"></div>
+                    <div class="form-group"><label>Telefone</label><input type="text" id="cli_telefone" class="form-control"></div>
+                    <div class="form-group"><label>WhatsApp</label><input type="text" id="cli_whatsapp" class="form-control"></div>
+                    <div class="form-group"><label>E-mail</label><input type="email" id="cli_email" class="form-control"></div>
+                    <div class="form-group"><label>CEP</label><input type="text" id="cli_cep" class="form-control"></div>
+                    <div class="form-group" style="grid-column: span 2;"><label>Endereço</label><input type="text" id="cli_endereco" class="form-control"></div>
+                    <div class="form-group"><label>Número</label><input type="text" id="cli_numero" class="form-control"></div>
+                    <div class="form-group"><label>Complemento</label><input type="text" id="cli_complemento" class="form-control"></div>
+                    <div class="form-group"><label>Bairro</label><input type="text" id="cli_bairro" class="form-control"></div>
+                    <div class="form-group"><label>Cidade</label><input type="text" id="cli_cidade" class="form-control"></div>
+                    <div class="form-group"><label>Estado (UF)</label><input type="text" id="cli_estado" class="form-control" maxlength="2" placeholder="PR"></div>
+                    <div class="form-group"><label>Profissão</label><input type="text" id="cli_profissao" class="form-control"></div>
+                    <div class="form-group"><label>Estado Civil</label><input type="text" id="cli_estado_civil" class="form-control"></div>
+                    <div class="form-group"><label>Status</label><select id="cli_status" class="form-control"><option value="ativo">Ativo</option><option value="inativo">Inativo</option><option value="arquivado">Arquivado</option></select></div>
+                    <div class="form-group form-full"><label>Observações Internas</label><textarea id="cli_obs" class="form-control" rows="3"></textarea></div>
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
                     <button type="button" class="btn btn-outline" onclick="fecharModal('modalCliente')">Cancelar</button>
-                    <button type="submit" class="btn btn-gold" id="btnSalvarCliente">Salvar Cliente</button>
+                    <button type="submit" class="btn btn-gold">Salvar Cliente</button>
                 </div>
             </form>
         </div>
@@ -278,7 +331,92 @@
         </div>
     </div>
 
+    <!-- MODAL: ATENDIMENTO -->
+    <div class="modal-backdrop" id="modalAtendimento">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="modalAtendimentoTitulo">Novo Atendimento</h2>
+                <button class="close-modal" onclick="fecharModal('modalAtendimento')">&times;</button>
+            </div>
+            <form id="formAtendimento">
+                <input type="hidden" id="atd_id">
+                <div class="form-grid">
+                    <div class="form-group form-full"><label>Cliente *</label><select id="atd_cliente_id" class="form-control" required></select></div>
+                    <div class="form-group"><label>Modalidade *</label><select id="atd_modalidade" class="form-control" required><option value="presencial">Presencial</option><option value="whatsapp">WhatsApp</option><option value="telefone">Telefone</option><option value="videoconferencia">Videoconferência</option><option value="email">E-mail</option></select></div>
+                    <div class="form-group"><label>Área Jurídica *</label><input type="text" id="atd_area" class="form-control" required placeholder="Ex: Penal, Cível, Trabalhista"></div>
+                    <div class="form-group"><label>Status</label><select id="atd_status" class="form-control"><option value="aberto">Aberto</option><option value="em_andamento">Em Andamento</option><option value="aguardando_cliente">Aguardando Cliente</option><option value="concluido">Concluído</option><option value="arquivado">Arquivado</option></select></div>
+                    <div class="form-group form-full"><label>Assunto *</label><input type="text" id="atd_assunto" class="form-control" required></div>
+                    <div class="form-group form-full"><label>Relato do Cliente</label><textarea id="atd_relato" class="form-control" rows="3"></textarea></div>
+                    <div class="form-group form-full"><label>Orientações Jurídicas</label><textarea id="atd_orientacoes" class="form-control" rows="3"></textarea></div>
+                    <div class="form-group" style="grid-column: span 2;"><label>Providências</label><input type="text" id="atd_providencias" class="form-control"></div>
+                    <div class="form-group"><label>Prazo</label><input type="date" id="atd_prazo" class="form-control"></div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+                    <button type="button" class="btn btn-outline" onclick="fecharModal('modalAtendimento')">Cancelar</button>
+                    <button type="submit" class="btn btn-gold">Salvar Atendimento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: DEMANDA JURÍDICA -->
+    <div class="modal-backdrop" id="modalDemanda">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="modalDemandaTitulo">Nova Demanda Jurídica</h2>
+                <button class="close-modal" onclick="fecharModal('modalDemanda')">&times;</button>
+            </div>
+            <form id="formDemanda">
+                <input type="hidden" id="dem_id">
+                <div class="form-grid">
+                    <div class="form-group form-full"><label>Cliente *</label><select id="dem_cliente_id" class="form-control" required></select></div>
+                    <div class="form-group" style="grid-column: span 2;"><label>Nome da Demanda *</label><input type="text" id="dem_nome" class="form-control" required placeholder="Ex: Defesa Preliminar, Ação de Indenização"></div>
+                    <div class="form-group"><label>Área do Direito *</label><input type="text" id="dem_area" class="form-control" required placeholder="Ex: Direito Penal"></div>
+                    <div class="form-group"><label>Status</label><select id="dem_status" class="form-control"><option value="novo">Novo</option><option value="analise">Em Análise</option><option value="aguardando_documentos">Aguardando Documentos</option><option value="em_andamento">Em Andamento</option><option value="aguardando_cliente">Aguardando Cliente</option><option value="concluido">Concluído</option><option value="arquivado">Arquivado</option></select></div>
+                    <div class="form-group"><label>Prazo</label><input type="date" id="dem_prazo" class="form-control"></div>
+                    <div class="form-group form-full"><label>Descrição</label><textarea id="dem_descricao" class="form-control" rows="3"></textarea></div>
+                    <div class="form-group form-full"><label>Próximas Providências</label><textarea id="dem_providencias" class="form-control" rows="2"></textarea></div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+                    <button type="button" class="btn btn-outline" onclick="fecharModal('modalDemanda')">Cancelar</button>
+                    <button type="submit" class="btn btn-gold">Salvar Demanda</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: PROCESSO -->
+    <div class="modal-backdrop" id="modalProcesso">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="modalProcessoTitulo">Novo Processo</h2>
+                <button class="close-modal" onclick="fecharModal('modalProcesso')">&times;</button>
+            </div>
+            <form id="formProcesso">
+                <input type="hidden" id="proc_id">
+                <div class="form-grid">
+                    <div class="form-group form-full"><label>Cliente *</label><select id="proc_cliente_id" class="form-control" required></select></div>
+                    <div class="form-group"><label>Tipo *</label><select id="proc_tipo" class="form-control" required><option value="judicial">Judicial</option><option value="administrativo">Administrativo</option></select></div>
+                    <div class="form-group" style="grid-column: span 2;"><label>Número CNJ / Processo *</label><input type="text" id="proc_cnj" class="form-control" required placeholder="0000000-00.2026.8.16.0001"></div>
+                    <div class="form-group"><label>Tribunal / Órgão</label><input type="text" id="proc_tribunal" class="form-control" placeholder="Ex: TJPR, TRF4, TRT9"></div>
+                    <div class="form-group"><label>Vara</label><input type="text" id="proc_vara" class="form-control" placeholder="Ex: 2ª Vara Criminal"></div>
+                    <div class="form-group"><label>Comarca</label><input type="text" id="proc_comarca" class="form-control" placeholder="Ex: Curitiba/PR"></div>
+                    <div class="form-group"><label>Área Jurídica *</label><input type="text" id="proc_area" class="form-control" required placeholder="Ex: Penal"></div>
+                    <div class="form-group"><label>Parte Contrária</label><input type="text" id="proc_parte" class="form-control"></div>
+                    <div class="form-group"><label>Data de Distribuição</label><input type="date" id="proc_distribuicao" class="form-control"></div>
+                    <div class="form-group"><label>Status</label><input type="text" id="proc_status" class="form-control" value="Em andamento"></div>
+                    <div class="form-group form-full"><label>Observações</label><textarea id="proc_obs" class="form-control" rows="3"></textarea></div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+                    <button type="button" class="btn btn-outline" onclick="fecharModal('modalProcesso')">Cancelar</button>
+                    <button type="submit" class="btn btn-gold">Salvar Processo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="js/supabase-client.js"></script>
     <script src="js/crm-core.js"></script>
+    <script src="js/crm-fase-c.js"></script>
 </body>
 </html>
