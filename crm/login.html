@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acesso Restrito | Andreson Costa Advocacia</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --bg-dark: #0a1118;
+            --bg-card: #121c27;
+            --gold-primary: #c5a059;
+            --gold-hover: #b08c46;
+            --text-light: #f4f6f8;
+            --text-muted: #94a3b8;
+            --border-color: rgba(197, 160, 89, 0.25);
+            --font-title: 'Cormorant Garamond', serif;
+            --font-body: 'Montserrat', sans-serif;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: var(--font-body);
+            background: radial-gradient(circle at top right, #121c27 0%, #0a1118 65%);
+            color: var(--text-light);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .login-card {
+            width: 100%;
+            max-width: 440px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 45px 38px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.55);
+        }
+        .login-header {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+        .login-header i {
+            font-size: 2.4rem;
+            color: var(--gold-primary);
+            margin-bottom: 12px;
+        }
+        .login-header h1 {
+            font-family: var(--font-title);
+            font-size: 1.9rem;
+            letter-spacing: 1px;
+            color: var(--text-light);
+        }
+        .login-header span {
+            display: block;
+            font-size: 0.72rem;
+            color: var(--gold-primary);
+            text-transform: uppercase;
+            letter-spacing: 2.5px;
+            margin-top: 4px;
+        }
+        .form-group { margin-bottom: 20px; }
+        .form-group label {
+            display: block;
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+        .input-wrapper { position: relative; }
+        .input-wrapper i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--gold-primary);
+            font-size: 0.9rem;
+        }
+        .form-control {
+            width: 100%;
+            padding: 13px 14px 13px 40px;
+            background: rgba(10, 17, 24, 0.75);
+            border: 1px solid rgba(197, 160, 89, 0.2);
+            border-radius: 4px;
+            color: var(--text-light);
+            font-family: var(--font-body);
+            font-size: 0.92rem;
+            outline: none;
+            transition: border-color 0.25s;
+        }
+        .form-control:focus { border-color: var(--gold-primary); }
+        .btn-login {
+            width: 100%;
+            padding: 14px;
+            background: var(--gold-primary);
+            color: #0a1118;
+            border: none;
+            border-radius: 4px;
+            font-family: var(--font-body);
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            cursor: pointer;
+            transition: all 0.25s;
+            margin-top: 8px;
+        }
+        .btn-login:hover {
+            background: var(--gold-hover);
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+        .btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
+        .alert-error {
+            display: none;
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+            padding: 12px;
+            border-radius: 4px;
+            font-size: 0.84rem;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .back-link {
+            display: block;
+            text-align: center;
+            margin-top: 24px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.82rem;
+            transition: color 0.2s;
+        }
+        .back-link:hover { color: var(--gold-primary); }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <div class="login-header">
+            <i class="fa-solid fa-scale-balanced"></i>
+            <h1>ANDRESON COSTA</h1>
+            <span>CRM Jurídico • Área Restrita</span>
+        </div>
+
+        <div id="alertError" class="alert-error"></div>
+
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="email">E-mail Corporativo</label>
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-envelope"></i>
+                    <input type="email" id="email" class="form-control" required placeholder="advogado@costaadvocacia.com.br">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Senha</label>
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-lock"></i>
+                    <input type="password" id="password" class="form-control" required placeholder="••••••••">
+                </div>
+            </div>
+
+            <button type="submit" class="btn-login" id="btnSubmit">
+                <i class="fa-solid fa-right-to-bracket"></i> Entrar no Sistema
+            </button>
+        </form>
+
+        <a href="../index.html" class="back-link">
+            <i class="fa-solid fa-arrow-left"></i> Voltar ao site institucional
+        </a>
+    </div>
+
+    <script src="js/supabase-client.js"></script>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const alertError = document.getElementById('alertError');
+
+        if (params.get('erro') === 'inativo') {
+            alertError.textContent = 'Usuário desativado ou sem perfil configurado. Contate o administrador.';
+            alertError.style.display = 'block';
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnSubmit');
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            alertError.style.display = 'none';
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Autenticando...';
+
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+            if (error) {
+                alertError.textContent = 'Credenciais inválidas. Verifique seu e-mail e senha.';
+                alertError.style.display = 'block';
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Entrar no Sistema';
+                return;
+            }
+
+            window.location.href = 'index.html';
+        });
+    </script>
+</body>
+</html>
