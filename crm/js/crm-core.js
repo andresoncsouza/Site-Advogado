@@ -200,6 +200,9 @@ function renderizarTabelaClientes() {
             <td style="display:flex; gap:6px; flex-wrap:wrap;">
                 <button class="btn btn-gold btn-sm" onclick="abrirFichaCliente('${c.id}')"><i class="fa-solid fa-eye"></i> Ficha</button>
                 <button class="btn btn-outline btn-sm" onclick="editarCliente('${c.id}')"><i class="fa-solid fa-pen"></i></button>
+                ${usuarioAtual && usuarioAtual.perfil === 'administrador'
+                    ? `<button class="btn btn-danger btn-sm" onclick="excluirCliente('${c.id}', '${(c.nome_razao_social || '').replace(/'/g, "\\'")}')" title="Excluir Cliente"><i class="fa-solid fa-trash"></i></button>`
+                    : ''}
             </td>
         </tr>
     `).join('');
