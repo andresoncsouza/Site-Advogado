@@ -219,3 +219,171 @@ async function excluirDocumento(id, caminhoStorage, nomeArquivo) {
     await carregarDocumentos();
     await carregarDashboard();
 }
+// === PAINEL INTEGRADO NA TELA DE CLIENTES ===
+let clientePainelAtualId = null;
+let cacheDocsClientePainel = [];
+let docClientePainelSelecionadoId = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const viewClientes = document.getElementById('view-clientes');
+    if (viewClientes) {
+        viewClientes.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return; // Não interfere nos botões Ficha, Editar e Excluir
+            const tr = e.target.closest('tbody tr');
+            if (!tr) return;
+
+            const matchId = tr.innerHTML.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+            if (matchId) {
+                selecionarClienteParaPainel(matchId[0]);
+            }
+        });
+    }
+
+    document.getElementById('filtroDocCliTexto')?.addEventListener('input', renderizarDocsClientePainel);
+});
+
+async function selecionarClienteParaPainel(clienteId) {
+    clientePainelAtualId = clienteId;
+    docClientePainelSelecionadoId = null;
+
+    const painel = document.getElementById('painelClienteSelecionado');
+    if (!painel) return;
+    painel.style.display = 'block';
+
+    const { data: cli } = await supabaseClient
+        .from('clientes')
+        .select('*')
+        .eq('id', clienteId)
+        .single();
+
+    if (cli) {
+        document.getElementById('cliSelNome').textContent = cli.nome_razao_social || 'Cliente';
+        document.getElementById('cliSelResumo').textContent =
+            `${cli.tipo_pessoa || ''} • CPF/CNPJ: ${cli.cpf_cnpj || '-'} • Tel: ${cli.telefone || '-'} • E-mail: ${cli.email || '-'}`;
+    }
+
+    limparVisualizadorClientePainel();
+    await carregarDocsClientePainel(clienteId);
+    painel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function carregarDocsClientePainel(clienteId) {
+    const { data, error } = await supabaseClient
+        .from('documentos')
+        .select('*')
+        .eq('cliente_id', clienteId)
+        .order('criado_em', { ascending: true });
+
+    if (error) return alert('Erro ao carregar documentos do cliente: ' + error.message);
+    cacheDocsClientePainel = data || [];
+    renderizarDocsClientePainel();
+}
+
+function renderizarDocsClientePainel() {
+    const texto = (document.getElementById('filtroDocCliTexto')?.value || '').toLowerCase();
+    const container = document.getElementById('listaDocsCliente');
+    if (!container) return;
+
+    const filtrados = cacheDocsClientePainel.filter(d =>
+        !texto ||
+        (d.nome_arquivo || '').toLowerCase().includes(texto) ||
+        (d.categoria || '').toLowerCase().includes(texto)
+    );
+
+    if (filtrados.length === 0) {
+        container.innerHTML = '<div class="empty-state">Nenhum PDF anexado para este cliente.</div>';
+        return;
+    }
+
+    container.innerHTML = filtrados.map(d => {
+        const numero = cacheDocsClientePainel.indexOf(d) + 1;
+        const ativo = d.id === docClientePainelSelecionadoId ? 'active' : '';
+        const dataFormatada = new Date(d.criado_em).toLocaleDateString('pt-BR');
+        return `
+            <div class="doc-item ${ativo}" onclick="visualizarDocClientePainel('${d.id}')">
+                <div class="doc-item-title">
+                    <i class="fa-solid fa-file-pdf" style="color:var(--gold-primary);"></i>
+                    <span>${numero}. ${d.nome_arquivo}</span>
+                </div>
+                <div class="doc-item-meta">
+                    <span>${d.categoria}</span>
+                    <span>${dataFormatada}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+async function visualizarDocClientePainel(id) {
+    const doc = cacheDocsClientePainel.find(d => d.id === id);
+    if (!doc) return;
+
+    docClientePainelSelecionadoId = id;
+    renderizarDocsClientePainel();
+
+    const numero = cacheDocsClientePainel.indexOf(doc) + 1;
+    const tamanhoKB = doc.tamanho_bytes ? (doc.tamanho_bytes / 1024).toFixed(1) + ' KB' : '-';
+
+    document.getElementById('viewerCliDocTitulo').textContent = `${numero}. ${doc.nome_arquivo}`;
+    document.getElementById('viewerCliDocMeta').textContent = `${doc.categoria} • ${tamanhoKB}`;
+    document.getElementById('viewerCliDocAcoes').innerHTML = '';
+    document.getElementById('viewerCliDocContainer').innerHTML =
+        '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i> Carregando PDF...</div>';
+
+    const { data, error } = await supabaseClient.storage
+        .from('documentos-clientes')
+        .createSignedUrl(doc.caminho_storage, 300);
+
+    if (error || !data?.signedUrl) {
+        document.getElementById('viewerCliDocContainer').innerHTML =
+            `<div class="empty-state">Erro ao carregar PDF: ${error?.message || 'Tente novamente.'}</div>`;
+        return;
+    }
+
+    const urlAssinada = data.signedUrl;
+    document.getElementById('viewerCliDocAcoes').innerHTML = `
+        <a href="${urlAssinada}" target="_blank" class="btn btn-gold btn-sm">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Nova Aba / Baixar
+        </a>
+        ${usuarioAtual && usuarioAtual.perfil === 'administrador'
+            ? `<button class="btn btn-danger btn-sm" onclick="excluirDocClientePainel('${doc.id}', '${doc.caminho_storage}', '${(doc.nome_arquivo || '').replace(/'/g, "\\'")}')">
+                    <i class="fa-solid fa-trash"></i> Excluir
+               </button>`
+            : ''}
+    `;
+
+    document.getElementById('viewerCliDocContainer').innerHTML =
+        `<iframe src="${urlAssinada}" title="${doc.nome_arquivo}"></iframe>`;
+}
+
+function limparVisualizadorClientePainel() {
+    document.getElementById('viewerCliDocTitulo').textContent = 'Selecione um documento';
+    document.getElementById('viewerCliDocMeta').textContent = 'Clique em um arquivo à esquerda para visualizar aqui.';
+    document.getElementById('viewerCliDocAcoes').innerHTML = '';
+    document.getElementById('viewerCliDocContainer').innerHTML = `
+        <div class="empty-state">
+            <i class="fa-regular fa-file-pdf" style="font-size:2.5rem; margin-bottom:10px; display:block; color:var(--gold-primary);"></i>
+            Nenhum PDF aberto no momento.
+        </div>
+    `;
+}
+
+function fecharPainelClienteSelecionado() {
+    document.getElementById('painelClienteSelecionado').style.display = 'none';
+    clientePainelAtualId = null;
+}
+
+async function abrirModalDocumentoParaClienteAtual() {
+    await abrirModalDocumento();
+    if (clientePainelAtualId) {
+        document.getElementById('doc_cliente_id').value = clientePainelAtualId;
+    }
+}
+
+async function excluirDocClientePainel(id, caminhoStorage, nomeArquivo) {
+    await excluirDocumento(id, caminhoStorage, nomeArquivo);
+    if (clientePainelAtualId) {
+        if (docClientePainelSelecionadoId === id) limparVisualizadorClientePainel();
+        await carregarDocsClientePainel(clientePainelAtualId);
+    }
+}
