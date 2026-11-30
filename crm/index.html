@@ -116,6 +116,51 @@
                         </table>
                     </div>
                 </div>
+                <!-- PAINEL INTEGRADO: DADOS + DOCUMENTOS DO CLIENTE SELECIONADO -->
+                <div id="painelClienteSelecionado" style="display:none; margin-top:20px;">
+                    <div class="panel-card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <h2 id="cliSelNome" style="margin:0; color:var(--gold-primary); font-size:1.2rem;"></h2>
+                            <small id="cliSelResumo" style="color:var(--text-muted);"></small>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="btn btn-gold btn-sm" onclick="abrirModalDocumentoParaClienteAtual()">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Enviar PDF para este Cliente
+                            </button>
+                            <button class="btn btn-outline btn-sm" onclick="fecharPainelClienteSelecionado()">
+                                <i class="fa-solid fa-xmark"></i> Fechar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="doc-workspace">
+                        <!-- LADO ESQUERDO: LISTA NUMERADA DE PDFs DO CLIENTE -->
+                        <div class="panel-card doc-sidebar-panel">
+                            <h3 style="margin:0 0 10px 0; font-size:0.95rem; color:var(--gold-primary);">Documentos do Cliente</h3>
+                            <input type="text" id="filtroDocCliTexto" class="form-control" placeholder="Filtrar documentos..." style="margin-bottom:10px;">
+                            <div id="listaDocsCliente" class="doc-list-container">
+                                <div class="empty-state">Nenhum PDF anexado para este cliente.</div>
+                            </div>
+                        </div>
+
+                        <!-- LADO DIREITO: BOTÕES NO TOPO + LEITOR DE PDF -->
+                        <div class="panel-card doc-viewer-panel">
+                            <div class="doc-viewer-toolbar">
+                                <div class="doc-viewer-info">
+                                    <h3 id="viewerCliDocTitulo">Selecione um documento</h3>
+                                    <small id="viewerCliDocMeta">Clique em um arquivo à esquerda para visualizar aqui.</small>
+                                </div>
+                                <div class="doc-viewer-actions" id="viewerCliDocAcoes"></div>
+                            </div>
+                            <div class="doc-viewer-body" id="viewerCliDocContainer">
+                                <div class="empty-state">
+                                    <i class="fa-regular fa-file-pdf" style="font-size:2.5rem; margin-bottom:10px; display:block; color:var(--gold-primary);"></i>
+                                    Nenhum PDF aberto no momento.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- 3. ATENDIMENTOS -->
