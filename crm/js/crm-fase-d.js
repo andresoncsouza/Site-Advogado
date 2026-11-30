@@ -22,7 +22,7 @@ async function carregarDocumentos() {
     const { data, error } = await supabaseClient
         .from('documentos')
         .select('*, clientes(nome_razao_social)')
-        .order('criado_em', { ascending: false });
+        .order('criado_em', { ascending: true });
 
     if (error) return alert('Erro ao carregar documentos: ' + error.message);
     cacheDocumentos = data || [];
@@ -50,13 +50,14 @@ function renderizarDocumentos() {
     }
 
     container.innerHTML = filtrados.map(d => {
+        const numero = cacheDocumentos.indexOf(d) + 1
         const ativo = d.id === documentoSelecionadoId ? 'active' : '';
         const dataFormatada = new Date(d.criado_em).toLocaleDateString('pt-BR');
         return `
             <div class="doc-item ${ativo}" onclick="visualizarDocumentoInterno('${d.id}')">
                 <div class="doc-item-title">
                     <i class="fa-solid fa-file-pdf" style="color:var(--gold-primary);"></i>
-                    <span>${d.nome_arquivo}</span>
+                    <span>${numero}. ${d.nome_arquivo}</span>
                 </div>
                 <div class="doc-item-meta">
                     <span>${d.clientes?.nome_razao_social || '-'}</span>
@@ -80,7 +81,8 @@ async function visualizarDocumentoInterno(id) {
     const containerEl = document.getElementById('viewerDocContainer');
 
     const tamanhoKB = doc.tamanho_bytes ? (doc.tamanho_bytes / 1024).toFixed(1) + ' KB' : '-';
-    tituloEl.textContent = doc.nome_arquivo;
+    const numero = cacheDocumentos.indexOf(doc) + 1;
+    tituloEl.textContent = `${numero}. ${doc.nome_arquivo}`;
     metaEl.textContent = `${doc.clientes?.nome_razao_social || 'Sem cliente'} • ${doc.categoria} • ${tamanhoKB}`;
     acoesEl.innerHTML = '';
     containerEl.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i> Carregando PDF seguro...</div>';
