@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRM Jurídico | Andreson Costa Advocacia</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/crm.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <i class="fa-solid fa-scale-balanced"></i>
+            <div>
+                <h2>ANDRESON COSTA</h2>
+                <span>CRM Jurídico</span>
+            </div>
+        </div>
+
+        <ul class="sidebar-nav">
+            <li class="nav-item active" data-view="dashboard"><i class="fa-solid fa-chart-pie"></i> Dashboard</li>
+            <li class="nav-item" data-view="clientes"><i class="fa-solid fa-users"></i> Clientes</li>
+            <li class="nav-item" data-view="atendimentos"><i class="fa-solid fa-comments"></i> Atendimentos</li>
+            <li class="nav-item" data-view="protocolos"><i class="fa-solid fa-file-signature"></i> Protocolos</li>
+            <li class="nav-item" data-view="demandas"><i class="fa-solid fa-briefcase"></i> Demandas Jurídicas</li>
+            <li class="nav-item" data-view="processos"><i class="fa-solid fa-gavel"></i> Processos</li>
+            <li class="nav-item" data-view="documentos"><i class="fa-solid fa-folder-open"></i> Documentos</li>
+            <li class="nav-item" data-view="auditoria"><i class="fa-solid fa-shield-halved"></i> Auditoria</li>
+            <li class="nav-item" data-view="usuarios" id="menuUsuarios"><i class="fa-solid fa-user-gear"></i> Usuários</li>
+        </ul>
+
+        <div class="sidebar-footer">
+            <div class="user-pill">
+                <div>
+                    <strong id="userNome">Carregando...</strong>
+                    <small id="userPerfil">---</small>
+                </div>
+                <button class="btn btn-outline btn-sm" id="btnSair" title="Sair"><i class="fa-solid fa-right-from-bracket"></i></button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Wrapper -->
+    <div class="main-wrapper">
+        <header class="topbar">
+            <button class="menu-toggle" id="menuToggle"><i class="fa-solid fa-bars"></i></button>
+            <div class="global-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="globalSearchInput" placeholder="Busca global: Cliente, CPF/CNPJ, Protocolo, Demanda, Processo ou Documento...">
+                <div class="search-dropdown" id="searchDropdown"></div>
+            </div>
+            <a href="../index.html" class="btn btn-outline btn-sm" target="_blank"><i class="fa-solid fa-globe"></i> Site</a>
+        </header>
+
+        <main class="content-area">
+            <!-- 1. DASHBOARD -->
+            <section class="view-section active" id="view-dashboard">
+                <div class="page-header">
+                    <h1>Painel de Controle</h1>
+                    <button class="btn btn-gold" onclick="abrirModalCliente()"><i class="fa-solid fa-user-plus"></i> Novo Cliente</button>
+                </div>
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div><span>Total de Clientes</span><h3 id="kpiClientesTotal">0</h3></div><i class="fa-solid fa-users"></i></div>
+                    <div class="kpi-card"><div><span>Clientes Ativos</span><h3 id="kpiClientesAtivos">0</h3></div><i class="fa-solid fa-user-check"></i></div>
+                    <div class="kpi-card"><div><span>Atendimentos (Mês)</span><h3 id="kpiAtendimentosMes">0</h3></div><i class="fa-solid fa-comments"></i></div>
+                    <div class="kpi-card"><div><span>Protocolos Gerados</span><h3 id="kpiProtocolos">0</h3></div><i class="fa-solid fa-file-signature"></i></div>
+                    <div class="kpi-card"><div><span>Demandas em Andamento</span><h3 id="kpiDemandas">0</h3></div><i class="fa-solid fa-briefcase"></i></div>
+                    <div class="kpi-card"><div><span>Documentos</span><h3 id="kpiDocumentos">0</h3></div><i class="fa-solid fa-folder-open"></i></div>
+                </div>
+                <div class="panel-card">
+                    <h3 style="font-family: var(--font-title); font-size: 1.5rem; margin-bottom: 14px; color: var(--gold-primary);">Últimas Atividades Registradas</h3>
+                    <div id="dashboardAtividades" class="empty-state">Nenhuma atividade registrada ainda.</div>
+                </div>
+            </section>
+
+            <!-- 2. CLIENTES -->
+            <section class="view-section" id="view-clientes">
+                <div class="page-header">
+                    <h1>Cadastro de Clientes</h1>
+                    <button class="btn btn-gold" onclick="abrirModalCliente()"><i class="fa-solid fa-plus"></i> Cadastrar Cliente</button>
+                </div>
+                <div class="panel-card">
+                    <div class="filters-bar">
+                        <input type="text" id="filtroClienteTexto" class="form-control" style="flex:1; min-width:220px;" placeholder="Pesquisar por nome, CPF/CNPJ, e-mail ou cidade...">
+                        <select id="filtroClienteStatus" class="form-control">
+                            <option value="">Todos os Status</option>
+                            <option value="ativo">Ativos</option>
+                            <option value="inativo">Inativos</option>
+                            <option value="arquivado">Arquivados</option>
+                        </select>
+                        <select id="filtroClienteTipo" class="form-control">
+                            <option value="">PF e PJ</option>
+                            <option value="PF">Pessoa Física (PF)</option>
+                            <option value="PJ">Pessoa Jurídica (PJ)</option>
+                        </select>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nome / Razão Social</th>
+                                    <th>Tipo</th>
+                                    <th>CPF / CNPJ</th>
+                                    <th>WhatsApp / Telefone</th>
+                                    <th>Status</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelaClientesBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MÓDULOS DA FASE C, D e E (Preparados para integração imediata) -->
+            <section class="view-section" id="view-atendimentos"><div class="page-header"><h1>Atendimentos</h1></div><div class="panel-card empty-state">Módulo de Atendimentos será ativado na Fase C (próximo passo).</div></section>
+            <section class="view-section" id="view-protocolos"><div class="page-header"><h1>Protocolos</h1></div><div class="panel-card empty-state">Módulo de Protocolos será ativado na Fase C (próximo passo).</div></section>
+            <section class="view-section" id="view-demandas"><div class="page-header"><h1>Demandas Jurídicas</h1></div><div class="panel-card empty-state">Módulo de Demandas Jurídicas será ativado na Fase C (próximo passo).</div></section>
+            <section class="view-section" id="view-processos"><div class="page-header"><h1>Processos</h1></div><div class="panel-card empty-state">Módulo de Processos será ativado na Fase C (próximo passo).</div></section>
+            <section class="view-section" id="view-documentos"><div class="page-header"><h1>Gestão Documental</h1></div><div class="panel-card empty-state">Módulo de Documentos Privados será ativado na Fase D.</div></section>
+            <section class="view-section" id="view-auditoria"><div class="page-header"><h1>Histórico e Auditoria</h1></div><div class="panel-card"><div id="listaAuditoria" class="empty-state">Carregando registros imutáveis...</div></div></section>
+
+            <!-- 9. USUÁRIOS E PERMISSÕES -->
+            <section class="view-section" id="view-usuarios">
+                <div class="page-header">
+                    <h1>Usuários e Permissões</h1>
+                </div>
+                <div class="panel-card">
+                    <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 16px;">
+                        Para adicionar um novo membro à equipe com senha segura, crie o acesso em <strong>Supabase → Authentication → Users</strong> e gerencie o perfil e permissões abaixo.
+                    </p>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nome</th>
+                                    <th>E-mail</th>
+                                    <th>Perfil</th>
+                                    <th>Acesso Restrito</th>
+                                    <th>Status</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelaUsuariosBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL: CADASTRO / EDIÇÃO DE CLIENTE -->
+    <div class="modal-backdrop" id="modalCliente">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="modalClienteTitulo">Novo Cliente</h2>
+                <button class="close-modal" onclick="fecharModal('modalCliente')">&times;</button>
+            </div>
+            <form id="formCliente">
+                <input type="hidden" id="cli_id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Tipo de Pessoa *</label>
+                        <select id="cli_tipo" class="form-control" required>
+                            <option value="PF">Pessoa Física (PF)</option>
+                            <option value="PJ">Pessoa Jurídica (PJ)</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="grid-column: span 2;">
+                        <label>Nome Completo / Razão Social *</label>
+                        <input type="text" id="cli_nome" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>CPF / CNPJ *</label>
+                        <input type="text" id="cli_cpf_cnpj" class="form-control" required placeholder="Somente números ou formatado">
+                    </div>
+                    <div class="form-group">
+                        <label>RG / Inscrição Estadual</label>
+                        <input type="text" id="cli_rg" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Data de Nascimento</label>
+                        <input type="date" id="cli_nascimento" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Telefone</label>
+                        <input type="text" id="cli_telefone" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>WhatsApp</label>
+                        <input type="text" id="cli_whatsapp" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>E-mail</label>
+                        <input type="email" id="cli_email" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>CEP</label>
+                        <input type="text" id="cli_cep" class="form-control">
+                    </div>
+                    <div class="form-group" style="grid-column: span 2;">
+                        <label>Endereço</label>
+                        <input type="text" id="cli_endereco" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Número</label>
+                        <input type="text" id="cli_numero" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Complemento</label>
+                        <input type="text" id="cli_complemento" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Bairro</label>
+                        <input type="text" id="cli_bairro" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Cidade</label>
+                        <input type="text" id="cli_cidade" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Estado (UF)</label>
+                        <input type="text" id="cli_estado" class="form-control" maxlength="2" placeholder="PR">
+                    </div>
+                    <div class="form-group">
+                        <label>Profissão</label>
+                        <input type="text" id="cli_profissao" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Estado Civil</label>
+                        <input type="text" id="cli_estado_civil" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select id="cli_status" class="form-control">
+                            <option value="ativo">Ativo</option>
+                            <option value="inativo">Inativo</option>
+                            <option value="arquivado">Arquivado</option>
+                        </select>
+                    </div>
+                    <div class="form-group form-full">
+                        <label>Observações Internas</label>
+                        <textarea id="cli_obs" class="form-control" rows="3"></textarea>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+                    <button type="button" class="btn btn-outline" onclick="fecharModal('modalCliente')">Cancelar</button>
+                    <button type="submit" class="btn btn-gold" id="btnSalvarCliente">Salvar Cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: FICHA INDIVIDUAL DO CLIENTE (8 ABAS) -->
+    <div class="modal-backdrop" id="modalFichaCliente">
+        <div class="modal-box" style="max-width: 980px;">
+            <div class="modal-header">
+                <h2 id="fichaClienteNome">Ficha do Cliente</h2>
+                <button class="close-modal" onclick="fecharModal('modalFichaCliente')">&times;</button>
+            </div>
+            <div class="tabs-nav" id="fichaTabsNav">
+                <button class="tab-btn active" data-tab="dados">Dados Cadastrais</button>
+                <button class="tab-btn" data-tab="documentos">Documentos</button>
+                <button class="tab-btn" data-tab="atendimentos">Atendimentos</button>
+                <button class="tab-btn" data-tab="protocolos">Protocolos</button>
+                <button class="tab-btn" data-tab="demandas">Demandas</button>
+                <button class="tab-btn" data-tab="processos">Processos</button>
+                <button class="tab-btn" data-tab="financeiro">Financeiro</button>
+                <button class="tab-btn" data-tab="historico">Histórico</button>
+            </div>
+            <div id="fichaConteudoAbas"></div>
+        </div>
+    </div>
+
+    <script src="js/supabase-client.js"></script>
+    <script src="js/crm-core.js"></script>
+</body>
+</html>
