@@ -179,7 +179,7 @@ async function salvarAtendimento(e) {
         payload.data_encerramento = agoraIso;
     }
 
-    let res;
+   let res;
     if (id) {
         res = await supabaseClient.from('atendimentos').update(payload).eq('id', id).select().single();
     } else {
