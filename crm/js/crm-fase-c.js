@@ -183,7 +183,6 @@ async function salvarAtendimento(e) {
     if (id) {
         res = await supabaseClient.from('atendimentos').update(payload).eq('id', id).select().single();
     } else {
-        payload.id_responsável = usuarioAtual.id;
         payload.data_inicio = agoraIso;
         res = await supabaseClient.from('atendimentos').insert(payload).select().single();
     }
