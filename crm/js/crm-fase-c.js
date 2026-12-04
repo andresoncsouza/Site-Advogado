@@ -155,12 +155,23 @@ async function salvarAtendimento(e) {
     const clienteId = document.getElementById('atd_cliente_id').value;
     const status = document.getElementById('atd_status').value;
     const areaJuridica = document.getElementById('atd_area').value.trim();
-    const assunto = document.getElementById('atd_assunto').value.trim();
+    const assuntoBase = document.getElementById('atd_assunto').value.trim();
+    const relato = document.getElementById('atd_relato')?.value.trim() || '';
+    const orientacoes = document.getElementById('atd_orientacoes')?.value.trim() || '';
+    const providencias = document.getElementById('atd_providencias')?.value.trim() || '';
+    const prazo = document.getElementById('atd_prazo')?.value || '';
 
-    if (!clienteId || !areaJuridica || !assunto) {
+    if (!clienteId || !areaJuridica || !assuntoBase) {
         alert('Preencha os campos obrigatórios: Cliente, Área Jurídica e Assunto.');
         return;
     }
+
+    const extras = [];
+    if (relato) extras.push(`Relato: ${relato}`);
+    if (orientacoes) extras.push(`Orientações: ${orientacoes}`);
+    if (providencias) extras.push(`Providências: ${providencias}`);
+    if (prazo) extras.push(`Prazo: ${prazo}`);
+    const assuntoFinal = extras.length > 0 ? `${assuntoBase} — [${extras.join(' | ')}]` : assuntoBase;
 
     const agoraIso = new Date().toISOString();
     const payload = {
@@ -168,7 +179,7 @@ async function salvarAtendimento(e) {
         modalidade: document.getElementById('atd_modalidade').value,
         area_juridica: areaJuridica,
         status: status,
-        assunto: assunto
+        assunto: assuntoFinal
     };
 
     if (status === 'concluido') {
@@ -201,7 +212,7 @@ async function salvarAtendimento(e) {
             cliente_id: clienteId,
             atendimento_id: atendimentoSalvo.id,
             area_juridica: areaJuridica,
-            assunto: assunto,
+            assunto: assuntoBase,
             status: status
         });
 
@@ -211,14 +222,14 @@ async function salvarAtendimento(e) {
 
         if (typeof registrarLogManual === 'function') {
             await registrarLogManual('CREATE', 'atendimentos', atendimentoSalvo.id, {
-                assunto,
+                assunto: assuntoBase,
                 area_juridica: areaJuridica,
                 protocolo: numeroProtocolo
             });
         }
     } else if (id) {
         if (typeof registrarLogManual === 'function') {
-            await registrarLogManual('UPDATE', 'atendimentos', id, { assunto, status });
+            await registrarLogManual('UPDATE', 'atendimentos', id, { assunto: assuntoBase, status });
         }
     }
 
