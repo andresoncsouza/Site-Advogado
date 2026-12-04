@@ -168,18 +168,14 @@ async function salvarAtendimento(e) {
         modalidade: document.getElementById('atd_modalidade').value,
         area_juridica: areaJuridica,
         status: status,
-        assunto: assunto,
-        relato_cliente: document.getElementById('atd_relato').value.trim() || null,
-        orientacoes_juridicas: document.getElementById('atd_orientacoes').value.trim() || null,
-        providencias: document.getElementById('atd_providencias').value.trim() || null,
-        prazo: document.getElementById('atd_prazo').value || null
+        assunto: assunto
     };
 
     if (status === 'concluido') {
         payload.data_encerramento = agoraIso;
     }
 
-   let res;
+    let res;
     if (id) {
         res = await supabaseClient.from('atendimentos').update(payload).eq('id', id).select().single();
     } else {
@@ -213,13 +209,17 @@ async function salvarAtendimento(e) {
             console.warn('Atendimento salvo, mas aviso ao gerar protocolo:', protError.message);
         }
 
-        await registrarLogManual('CREATE', 'atendimentos', atendimentoSalvo.id, {
-            assunto,
-            area_juridica: areaJuridica,
-            protocolo: numeroProtocolo
-        });
+        if (typeof registrarLogManual === 'function') {
+            await registrarLogManual('CREATE', 'atendimentos', atendimentoSalvo.id, {
+                assunto,
+                area_juridica: areaJuridica,
+                protocolo: numeroProtocolo
+            });
+        }
     } else if (id) {
-        await registrarLogManual('UPDATE', 'atendimentos', id, { assunto, status });
+        if (typeof registrarLogManual === 'function') {
+            await registrarLogManual('UPDATE', 'atendimentos', id, { assunto, status });
+        }
     }
 
     fecharModal('modalAtendimento');
