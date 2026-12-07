@@ -25,15 +25,27 @@ document.addEventListener('DOMContentLoaded', () => {
 // ============================================================================
 const clientesExpandidosAtendimento = new Set();
 
+function formatarPrazoBR(valorPrazo) {
+    if (!valorPrazo) return '';
+    const matchIso = String(valorPrazo).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (matchIso) {
+        return `${matchIso[3]}/${matchIso[2]}/${matchIso[1]}`;
+    }
+    return String(valorPrazo).trim();
+}
+
 async function carregarAtendimentos() {
-    const [resAtd, resPerfis] = await Promise.all([
+    const [resAtd, resPerfis, resProt] = await Promise.all([
         supabaseClient
             .from('atendimentos')
             .select('*, clientes(nome_razao_social, cpf_cnpj)')
             .order('criado_em', { ascending: false }),
         supabaseClient
             .from('perfis_usuarios')
-            .select('id, nome_completo')
+            .select('id, nome_completo'),
+        supabaseClient
+            .from('protocolos')
+            .select('numero_protocolo, cliente_id, atendimento_id, assunto')
     ]);
 
     if (resAtd.error) {
@@ -46,10 +58,28 @@ async function carregarAtendimentos() {
         mapaUsuarios[u.id] = u.nome_completo;
     });
 
-    cacheAtendimentos = (resAtd.data || []).map(a => ({
-        ...a,
-        nome_responsavel: mapaUsuarios[a.responsavel_id] || (typeof usuarioAtual !== 'undefined' && a.responsavel_id === usuarioAtual?.id ? usuarioAtual.nome_completo : 'Equipe Jurídica')
-    }));
+    const protocolos = resProt.data || [];
+    const mapaPorAtendimento = {};
+    const mapaPorClienteAssunto = {};
+    protocolos.forEach(p => {
+        if (p.atendimento_id && p.numero_protocolo) {
+            mapaPorAtendimento[p.atendimento_id] = p.numero_protocolo;
+        }
+        const chave = `${p.cliente_id || ''}::${(p.assunto || '').trim().toLowerCase()}`;
+        if (chave !== '::' && p.numero_protocolo && !mapaPorClienteAssunto[chave]) {
+            mapaPorClienteAssunto[chave] = p.numero_protocolo;
+        }
+    });
+
+    cacheAtendimentos = (resAtd.data || []).map(a => {
+        const chave = `${a.cliente_id || ''}::${(a.assunto || '').trim().toLowerCase()}`;
+        const numeroProtocolo = mapaPorAtendimento[a.id] || mapaPorClienteAssunto[chave] || a.numero_protocolo || '';
+        return {
+            ...a,
+            numero_protocolo: numeroProtocolo,
+            nome_responsavel: mapaUsuarios[a.responsavel_id] || (typeof usuarioAtual !== 'undefined' && a.responsavel_id === usuarioAtual?.id ? usuarioAtual.nome_completo : 'Equipe Jurídica')
+        };
+    });
 
     renderizarTimelineAtendimentos();
 }
@@ -74,6 +104,7 @@ function renderizarTimelineAtendimentos() {
         const matchTexto = !texto ||
             nomeCliente.includes(texto) ||
             (a.assunto || '').toLowerCase().includes(texto) ||
+            (a.numero_protocolo || '').toLowerCase().includes(texto) ||
             (a.area_juridica || '').toLowerCase().includes(texto) ||
             (a.relato_cliente || '').toLowerCase().includes(texto) ||
             (a.orientacoes_juridicas || '').toLowerCase().includes(texto);
@@ -115,12 +146,14 @@ function renderizarTimelineAtendimentos() {
                     const dataRef = atd.data_inicio || atd.criado_em;
                     const dataFmt = dataRef ? new Date(dataRef).toLocaleString('pt-BR') : '-';
                     const badgeClasse = atd.status === 'concluido' ? 'badge-ativo' : (atd.status === 'arquivado' ? 'badge-arquivado' : 'badge-inativo');
+                    const prazoFmt = formatarPrazoBR(atd.prazo);
 
                     return `
                         <div onclick="event.stopPropagation();" style="padding:12px 14px; border-radius:6px; background:rgba(6,11,16,0.65); border-left:3px solid var(--gold-primary);">
                             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
                                 <div>
                                     <strong style="color:var(--gold-primary); font-size:0.92rem;">#${qtd - idx} • ${atd.assunto || 'Sem assunto'}</strong>
+                                    ${atd.numero_protocolo ? `<span style="margin-left:8px; font-size:0.78rem; color:var(--gold-primary); font-weight:600;">Protocolo: ${atd.numero_protocolo}</span>` : ''}
                                     <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
                                         Registrado por: <strong style="color:var(--text-light);">${atd.nome_responsavel}</strong> • ${dataFmt} • Área: ${atd.area_juridica || '-'} • Canal: ${atd.modalidade || '-'}
                                     </div>
@@ -134,18 +167,13 @@ function renderizarTimelineAtendimentos() {
                             </div>
                             ${atd.relato_cliente ? `<p style="font-size:0.83rem; color:var(--text-light); margin:5px 0; white-space:pre-wrap;"><strong>Relato / Comentário:</strong> ${atd.relato_cliente}</p>` : ''}
                             ${atd.orientacoes_juridicas ? `<p style="font-size:0.83rem; color:var(--text-muted); margin:5px 0; white-space:pre-wrap;"><strong>Orientações:</strong> ${atd.orientacoes_juridicas}</p>` : ''}
-                            ${atd.providencias || atd.prazo ? (() => {
-                                const prazoFmt = atd.prazo && /^\d{4}-\d{2}-\d{2}$/.test(atd.prazo)
-                                    ? atd.prazo.split('-').reverse().join('/')
-                                    : atd.prazo;
-                                return `
-                                    <div style="font-size:0.78rem; color:var(--gold-primary); margin-top:6px;">
-                                        ${atd.providencias ? `<span><strong>Providências:</strong> ${atd.providencias}</span>` : ''}
-                                        ${atd.providencias && atd.prazo ? ' • ' : ''}
-                                        ${atd.prazo ? `<span><strong>Prazo:</strong> ${prazoFmt}</span>` : ''}
-                                    </div>
-                                `;
-                            })() : ''}
+                            ${atd.providencias || prazoFmt ? `
+                                <div style="font-size:0.78rem; color:var(--gold-primary); margin-top:6px;">
+                                    ${atd.providencias ? `<span><strong>Providências:</strong> ${atd.providencias}</span>` : ''}
+                                    ${atd.providencias && prazoFmt ? ' • ' : ''}
+                                    ${prazoFmt ? `<span><strong>Prazo:</strong> ${prazoFmt}</span>` : ''}
+                                </div>
+                            ` : ''}
                         </div>
                     `;
                 }).join('')}
@@ -164,7 +192,7 @@ function renderizarTimelineAtendimentos() {
                         <strong style="color:var(--gold-primary); font-size:1.02rem;">${g.nome_cliente}</strong>
                         ${g.cpf_cnpj ? `<span style="font-size:0.8rem; color:var(--text-muted); margin-left:8px;">(${g.cpf_cnpj})</span>` : ''}
                         <div style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">
-                            Último assunto: <strong style="color:var(--text-light);">${ultimo.assunto || '-'}</strong> • Registrado por: <strong style="color:var(--text-light);">${ultimo.nome_responsavel}</strong>
+                            Último assunto: <strong style="color:var(--text-light);">${ultimo.assunto || '-'}</strong>${ultimo.numero_protocolo ? ` • Protocolo: <strong style="color:var(--gold-primary);">${ultimo.numero_protocolo}</strong>` : ''} • Registrado por: <strong style="color:var(--text-light);">${ultimo.nome_responsavel}</strong>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -180,7 +208,6 @@ function renderizarTimelineAtendimentos() {
         `;
     }).join('');
 }
-
 async function popularSelectClientesAtendimento(clienteSelecionado = '') {
     const select = document.getElementById('atd_cliente_id');
     if (!select) return;
