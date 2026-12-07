@@ -50,7 +50,8 @@ function renderizarTimelineAtendimentos() {
             nomeCliente.includes(texto) ||
             (a.assunto || '').toLowerCase().includes(texto) ||
             (a.area_juridica || '').toLowerCase().includes(texto) ||
-            (a.relato_cliente || '').toLowerCase().includes(texto);
+            (a.relato_cliente || '').toLowerCase().includes(texto) ||
+            (a.orientacoes_juridicas || '').toLowerCase().includes(texto);
         const matchStatus = !status || a.status === status;
         return matchTexto && matchStatus;
     });
@@ -66,7 +67,7 @@ function renderizarTimelineAtendimentos() {
         const badgeClasse = a.status === 'concluido' ? 'badge-ativo' : (a.status === 'arquivado' ? 'badge-arquivado' : 'badge-inativo');
 
         return `
-            <div style="padding:16px; border:1px solid rgba(197,160,89,0.2); border-radius:6px; margin-bottom:12px; background:rgba(10,17,24,0.45);">
+            <div onclick="visualizarAtendimento('${a.id}')" style="cursor:pointer; padding:16px; border:1px solid rgba(197,160,89,0.25); border-radius:6px; margin-bottom:12px; background:rgba(10,17,24,0.45); transition:border-color 0.2s;">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
                     <div>
                         <strong style="color:var(--gold-primary); font-size:0.98rem;">${a.assunto || 'Sem assunto'}</strong>
@@ -77,12 +78,15 @@ function renderizarTimelineAtendimentos() {
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                         <span class="badge ${badgeClasse}">${(a.status || 'aberto').replace('_', ' ')}</span>
                         <small style="color:var(--text-muted);">${dataFormatada}</small>
-                        <button class="btn btn-outline btn-sm" onclick="editarAtendimento('${a.id}')" title="Editar Atendimento">
+                        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); visualizarAtendimento('${a.id}')" title="Visualizar Atendimento">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); editarAtendimento('${a.id}')" title="Editar Atendimento">
                             <i class="fa-solid fa-pen"></i>
                         </button>
                     </div>
                 </div>
-                ${a.relato_cliente ? `<p style="font-size:0.84rem; color:var(--text-light); margin:6px 0;"><strong>Relato:</strong> ${a.relato_cliente}</p>` : ''}
+                ${a.relato_cliente ? `<p style="font-size:0.84rem; color:var(--text-light); margin:6px 0;"><strong>Relato / Comentário:</strong> ${a.relato_cliente}</p>` : ''}
                 ${a.orientacoes_juridicas ? `<p style="font-size:0.84rem; color:var(--text-muted); margin:6px 0;"><strong>Orientações:</strong> ${a.orientacoes_juridicas}</p>` : ''}
                 ${a.providencias || a.prazo ? `
                     <div style="font-size:0.78rem; color:var(--gold-primary); margin-top:8px;">
@@ -94,6 +98,62 @@ function renderizarTimelineAtendimentos() {
             </div>
         `;
     }).join('');
+}
+
+function visualizarAtendimento(id) {
+    const atd = cacheAtendimentos.find(x => x.id === id);
+    if (!atd) return;
+
+    let modal = document.getElementById('modalDetalhesAtendimento');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modalDetalhesAtendimento';
+        modal.className = 'modal-backdrop';
+        document.body.appendChild(modal);
+    }
+
+    const dataRef = atd.data_inicio || atd.criado_em;
+    const dataFormatada = dataRef ? new Date(dataRef).toLocaleString('pt-BR') : '-';
+
+    modal.innerHTML = `
+        <div class="modal-box" style="max-width: 720px;">
+            <div class="modal-header">
+                <h2>Detalhes do Atendimento</h2>
+                <button class="close-modal" onclick="fecharModal('modalDetalhesAtendimento')">&times;</button>
+            </div>
+            <div class="form-grid" style="font-size:0.88rem; margin-bottom:16px;">
+                <div class="form-full"><strong>Assunto:</strong> <span style="color:var(--gold-primary);">${atd.assunto || '-'}</span></div>
+                <div><strong>Cliente:</strong> ${atd.clientes?.nome_razao_social || '-'}</div>
+                <div><strong>Área Jurídica:</strong> ${atd.area_juridica || '-'}</div>
+                <div><strong>Modalidade:</strong> ${atd.modalidade || '-'}</div>
+                <div><strong>Status:</strong> ${(atd.status || 'aberto').replace('_', ' ')}</div>
+                <div><strong>Data / Hora:</strong> ${dataFormatada}</div>
+                <div><strong>Prazo:</strong> ${atd.prazo || 'Não definido'}</div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:12px; font-size:0.86rem;">
+                <div style="padding:12px; background:rgba(10,17,24,0.6); border:1px solid var(--border-color); border-radius:4px;">
+                    <strong style="color:var(--gold-primary); display:block; margin-bottom:4px;">Relato do Cliente / Comentários</strong>
+                    <div style="white-space:pre-wrap; color:var(--text-light);">${atd.relato_cliente || 'Nenhum relato registrado.'}</div>
+                </div>
+                <div style="padding:12px; background:rgba(10,17,24,0.6); border:1px solid var(--border-color); border-radius:4px;">
+                    <strong style="color:var(--gold-primary); display:block; margin-bottom:4px;">Orientações Jurídicas</strong>
+                    <div style="white-space:pre-wrap; color:var(--text-light);">${atd.orientacoes_juridicas || 'Nenhuma orientação registrada.'}</div>
+                </div>
+                <div style="padding:12px; background:rgba(10,17,24,0.6); border:1px solid var(--border-color); border-radius:4px;">
+                    <strong style="color:var(--gold-primary); display:block; margin-bottom:4px;">Providências</strong>
+                    <div style="white-space:pre-wrap; color:var(--text-light);">${atd.providencias || 'Nenhuma providência registrada.'}</div>
+                </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+                <button type="button" class="btn btn-outline" onclick="fecharModal('modalDetalhesAtendimento')">Fechar</button>
+                <button type="button" class="btn btn-gold" onclick="fecharModal('modalDetalhesAtendimento'); editarAtendimento('${atd.id}')">
+                    <i class="fa-solid fa-pen"></i> Editar Registro
+                </button>
+            </div>
+        </div>
+    `;
+
+    modal.classList.add('open');
 }
 
 async function popularSelectClientesAtendimento(clienteSelecionado = '') {
@@ -168,7 +228,11 @@ async function salvarAtendimento(e) {
         modalidade: document.getElementById('atd_modalidade').value,
         area_juridica: areaJuridica,
         status: status,
-        assunto: assunto
+        assunto: assunto,
+        relato_cliente: document.getElementById('atd_relato').value.trim() || null,
+        orientacoes_juridicas: document.getElementById('atd_orientacoes').value.trim() || null,
+        providencias: document.getElementById('atd_providencias').value.trim() || null,
+        prazo: document.getElementById('atd_prazo').value || null
     };
 
     if (status === 'concluido') {
@@ -179,6 +243,7 @@ async function salvarAtendimento(e) {
     if (id) {
         res = await supabaseClient.from('atendimentos').update(payload).eq('id', id).select().single();
     } else {
+        payload.responsavel_id = usuarioAtual.id;
         payload.data_inicio = agoraIso;
         res = await supabaseClient.from('atendimentos').insert(payload).select().single();
     }
