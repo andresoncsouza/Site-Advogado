@@ -163,6 +163,11 @@ function renderizarTimelineAtendimentos() {
                                     <button class="btn btn-outline btn-sm" onclick="editarAtendimento('${atd.id}')" title="Editar registro">
                                         <i class="fa-solid fa-pen"></i>
                                     </button>
+                                    ${(typeof usuarioAtual !== 'undefined' && String(usuarioAtual?.perfil || usuarioAtual?.role || '').toLowerCase() === 'administrador') ? `
+                                        <button class="btn btn-outline btn-sm" onclick="excluirAtendimento('${atd.id}')" title="Excluir atendimento (Administrador)" style="border-color:rgba(239,68,68,0.45); color:#f87171;">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    ` : ''}
                                 </div>
                             </div>
                             ${atd.relato_cliente ? `<p style="font-size:0.83rem; color:var(--text-light); margin:5px 0; white-space:pre-wrap;"><strong>Relato / Comentário:</strong> ${atd.relato_cliente}</p>` : ''}
@@ -345,7 +350,42 @@ async function salvarAtendimento(e) {
         await carregarDashboard();
     }
 }
+async function excluirAtendimento(id) {
+    const ehAdmin = typeof usuarioAtual !== 'undefined' &&
+        String(usuarioAtual?.perfil || usuarioAtual?.role || '').toLowerCase() === 'administrador';
 
+    if (!ehAdmin) {
+        alert('Apenas o administrador pode excluir atendimentos.');
+        return;
+    }
+
+    const atd = cacheAtendimentos.find(x => x.id === id);
+    const descricao = atd ? `"${atd.assunto || 'Atendimento'}"` : 'este atendimento';
+
+    const confirmou = confirm(`Tem certeza que deseja excluir permanentemente ${descricao}? Essa ação não poderá ser desfeita.`);
+    if (!confirmou) return;
+
+    await supabaseClient.from('protocolos').delete().eq('atendimento_id', id);
+
+    const { error } = await supabaseClient.from('atendimentos').delete().eq('id', id);
+    if (error) {
+        alert('Erro ao excluir atendimento: ' + error.message);
+        return;
+    }
+
+    if (typeof registrarLogManual === 'function') {
+        await registrarLogManual('DELETE', 'atendimentos', id, {
+            assunto: atd?.assunto || null,
+            cliente_id: atd?.cliente_id || null
+        });
+    }
+
+    await carregarAtendimentos();
+    await carregarProtocolos();
+    if (typeof carregarDashboard === 'function') {
+        await carregarDashboard();
+    }
+}
 // ============================================================================
 // MÓDULO PROTOCOLOS
 // ============================================================================
