@@ -23,6 +23,8 @@ document.addEventListener('DOMContentLoaded', () => {
 // ============================================================================
 // MÓDULO ATENDIMENTOS
 // ============================================================================
+const clientesExpandidosAtendimento = new Set();
+
 async function carregarAtendimentos() {
     const [resAtd, resPerfis] = await Promise.all([
         supabaseClient
@@ -49,6 +51,15 @@ async function carregarAtendimentos() {
         nome_responsavel: mapaUsuarios[a.responsavel_id] || (typeof usuarioAtual !== 'undefined' && a.responsavel_id === usuarioAtual?.id ? usuarioAtual.nome_completo : 'Equipe Jurídica')
     }));
 
+    renderizarTimelineAtendimentos();
+}
+
+function alternarHistoricoCliente(clienteId) {
+    if (clientesExpandidosAtendimento.has(clienteId)) {
+        clientesExpandidosAtendimento.delete(clienteId);
+    } else {
+        clientesExpandidosAtendimento.add(clienteId);
+    }
     renderizarTimelineAtendimentos();
 }
 
@@ -92,19 +103,63 @@ function renderizarTimelineAtendimentos() {
     const grupos = Object.values(gruposPorCliente);
 
     container.innerHTML = grupos.map(g => {
+        const expandido = clientesExpandidosAtendimento.has(g.cliente_id);
         const ultimo = g.registros[0];
         const dataUltima = ultimo?.data_inicio || ultimo?.criado_em;
         const dataUltimaFmt = dataUltima ? new Date(dataUltima).toLocaleString('pt-BR') : '-';
         const qtd = g.registros.length;
 
+        const historicoInterno = expandido ? `
+            <div style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(197,160,89,0.22); display:flex; flex-direction:column; gap:10px;">
+                ${g.registros.map((atd, idx) => {
+                    const dataRef = atd.data_inicio || atd.criado_em;
+                    const dataFmt = dataRef ? new Date(dataRef).toLocaleString('pt-BR') : '-';
+                    const badgeClasse = atd.status === 'concluido' ? 'badge-ativo' : (atd.status === 'arquivado' ? 'badge-arquivado' : 'badge-inativo');
+
+                    return `
+                        <div onclick="event.stopPropagation();" style="padding:12px 14px; border-radius:6px; background:rgba(6,11,16,0.65); border-left:3px solid var(--gold-primary);">
+                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
+                                <div>
+                                    <strong style="color:var(--gold-primary); font-size:0.92rem;">#${qtd - idx} • ${atd.assunto || 'Sem assunto'}</strong>
+                                    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
+                                        Registrado por: <strong style="color:var(--text-light);">${atd.nome_responsavel}</strong> • ${dataFmt} • Área: ${atd.area_juridica || '-'} • Canal: ${atd.modalidade || '-'}
+                                    </div>
+                                </div>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <span class="badge ${badgeClasse}">${(atd.status || 'aberto').replace('_', ' ')}</span>
+                                    <button class="btn btn-outline btn-sm" onclick="editarAtendimento('${atd.id}')" title="Editar registro">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            ${atd.relato_cliente ? `<p style="font-size:0.83rem; color:var(--text-light); margin:5px 0; white-space:pre-wrap;"><strong>Relato / Comentário:</strong> ${atd.relato_cliente}</p>` : ''}
+                            ${atd.orientacoes_juridicas ? `<p style="font-size:0.83rem; color:var(--text-muted); margin:5px 0; white-space:pre-wrap;"><strong>Orientações:</strong> ${atd.orientacoes_juridicas}</p>` : ''}
+                            ${atd.providencias || atd.prazo ? `
+                                <div style="font-size:0.78rem; color:var(--gold-primary); margin-top:6px;">
+                                    ${atd.providencias ? `<span><strong>Providências:</strong> ${atd.providencias}</span>` : ''}
+                                    ${atd.providencias && atd.prazo ? ' • ' : ''}
+                                    ${atd.prazo ? `<span><strong>Prazo:</strong> ${atd.prazo}</span>` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('')}
+                <div style="display:flex; justify-content:flex-end; margin-top:4px;">
+                    <button type="button" class="btn btn-gold btn-sm" onclick="event.stopPropagation(); abrirModalAtendimento('${g.cliente_id}')">
+                        <i class="fa-solid fa-plus"></i> Novo Registro para ${g.nome_cliente}
+                    </button>
+                </div>
+            </div>
+        ` : '';
+
         return `
-            <div onclick="visualizarAtendimento('${ultimo.id}')" style="cursor:pointer; padding:16px; border:1px solid rgba(197,160,89,0.28); border-radius:6px; margin-bottom:12px; background:rgba(10,17,24,0.55); transition:border-color 0.2s;">
+            <div onclick="alternarHistoricoCliente('${g.cliente_id}')" style="cursor:pointer; padding:16px; border:1px solid rgba(197,160,89,0.28); border-radius:6px; margin-bottom:12px; background:rgba(10,17,24,0.55); transition:border-color 0.2s;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
                     <div>
                         <strong style="color:var(--gold-primary); font-size:1.02rem;">${g.nome_cliente}</strong>
                         ${g.cpf_cnpj ? `<span style="font-size:0.8rem; color:var(--text-muted); margin-left:8px;">(${g.cpf_cnpj})</span>` : ''}
                         <div style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">
-                            Último assunto: <strong style="color:var(--text-light);">${ultimo.assunto || '-'}</strong> • Área: ${ultimo.area_juridica || '-'} • Registrado por: <strong style="color:var(--text-light);">${ultimo.nome_responsavel}</strong>
+                            Último assunto: <strong style="color:var(--text-light);">${ultimo.assunto || '-'}</strong> • Registrado por: <strong style="color:var(--text-light);">${ultimo.nome_responsavel}</strong>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -115,86 +170,10 @@ function renderizarTimelineAtendimentos() {
                         </button>
                     </div>
                 </div>
+                ${historicoInterno}
             </div>
         `;
     }).join('');
-}
-
-function visualizarAtendimento(id) {
-    const ref = cacheAtendimentos.find(x => x.id === id);
-    if (!ref) return;
-
-    const historicoCliente = cacheAtendimentos
-        .filter(x => x.cliente_id === ref.cliente_id)
-        .sort((a, b) => new Date(b.data_inicio || b.criado_em) - new Date(a.data_inicio || a.criado_em));
-
-    let modal = document.getElementById('modalDetalhesAtendimento');
-    if (!modal) {
-        modal = document.createElement('div');
-        modal.id = 'modalDetalhesAtendimento';
-        modal.className = 'modal-backdrop';
-        document.body.appendChild(modal);
-    }
-
-    const nomeCliente = ref.clientes?.nome_razao_social || 'Cliente não vinculado';
-
-    modal.innerHTML = `
-        <div class="modal-box" style="max-width: 780px; max-height: 88vh; overflow-y: auto;">
-            <div class="modal-header">
-                <div>
-                    <h2 style="margin:0;">Histórico de Atendimentos — ${nomeCliente}</h2>
-                    <small style="color:var(--text-muted);">${historicoCliente.length} ${historicoCliente.length === 1 ? 'atendimento registrado' : 'atendimentos registrados'}</small>
-                </div>
-                <button class="close-modal" onclick="fecharModal('modalDetalhesAtendimento')">&times;</button>
-            </div>
-
-            <div style="display:flex; flex-direction:column; gap:14px; margin-top:14px;">
-                ${historicoCliente.map((atd, index) => {
-                    const dataRef = atd.data_inicio || atd.criado_em;
-                    const dataFormatada = dataRef ? new Date(dataRef).toLocaleString('pt-BR') : '-';
-                    const badgeClasse = atd.status === 'concluido' ? 'badge-ativo' : (atd.status === 'arquivado' ? 'badge-arquivado' : 'badge-inativo');
-
-                    return `
-                        <div style="padding:14px 16px; background:rgba(10,17,24,0.68); border:1px solid rgba(197,160,89,0.25); border-left:3px solid var(--gold-primary); border-radius:6px; font-size:0.86rem;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-                                <div>
-                                    <strong style="color:var(--gold-primary); font-size:0.95rem;">#${historicoCliente.length - index} • ${atd.assunto || 'Sem assunto'}</strong>
-                                    <div style="font-size:0.79rem; color:var(--text-muted); margin-top:2px;">
-                                        Registrado por: <strong style="color:var(--text-light);">${atd.nome_responsavel}</strong> • ${dataFormatada} • ${atd.modalidade || '-'} (${atd.area_juridica || '-'})
-                                    </div>
-                                </div>
-                                <div style="display:flex; align-items:center; gap:8px;">
-                                    <span class="badge ${badgeClasse}">${(atd.status || 'aberto').replace('_', ' ')}</span>
-                                    <button class="btn btn-outline btn-sm" onclick="fecharModal('modalDetalhesAtendimento'); editarAtendimento('${atd.id}')" title="Editar este registro">
-                                        <i class="fa-solid fa-pen"></i>
-                                    </button>
-                                </div>
-                            </div>
-
-                            ${atd.relato_cliente ? `<div style="margin-top:6px; white-space:pre-wrap; color:var(--text-light);"><strong style="color:var(--gold-primary);">Relato / Comentário:</strong> ${atd.relato_cliente}</div>` : ''}
-                            ${atd.orientacoes_juridicas ? `<div style="margin-top:6px; white-space:pre-wrap; color:var(--text-light);"><strong style="color:var(--gold-primary);">Orientações:</strong> ${atd.orientacoes_juridicas}</div>` : ''}
-                            ${atd.providencias || atd.prazo ? `
-                                <div style="margin-top:8px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.08); font-size:0.8rem; color:var(--text-muted);">
-                                    ${atd.providencias ? `<span><strong style="color:var(--text-light);">Providências:</strong> ${atd.providencias}</span>` : ''}
-                                    ${atd.providencias && atd.prazo ? ' • ' : ''}
-                                    ${atd.prazo ? `<span><strong style="color:var(--text-light);">Prazo:</strong> ${atd.prazo}</span>` : ''}
-                                </div>
-                            ` : ''}
-                        </div>
-                    `;
-                }).join('')}
-            </div>
-
-            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
-                <button type="button" class="btn btn-outline" onclick="fecharModal('modalDetalhesAtendimento')">Fechar</button>
-                <button type="button" class="btn btn-gold" onclick="fecharModal('modalDetalhesAtendimento'); abrirModalAtendimento('${ref.cliente_id}')">
-                    <i class="fa-solid fa-plus"></i> Novo Registro neste Cliente
-                </button>
-            </div>
-        </div>
-    `;
-
-    modal.classList.add('open');
 }
 
 async function popularSelectClientesAtendimento(clienteSelecionado = '') {
