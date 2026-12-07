@@ -134,13 +134,18 @@ function renderizarTimelineAtendimentos() {
                             </div>
                             ${atd.relato_cliente ? `<p style="font-size:0.83rem; color:var(--text-light); margin:5px 0; white-space:pre-wrap;"><strong>Relato / Comentário:</strong> ${atd.relato_cliente}</p>` : ''}
                             ${atd.orientacoes_juridicas ? `<p style="font-size:0.83rem; color:var(--text-muted); margin:5px 0; white-space:pre-wrap;"><strong>Orientações:</strong> ${atd.orientacoes_juridicas}</p>` : ''}
-                            ${atd.providencias || atd.prazo ? `
-                                <div style="font-size:0.78rem; color:var(--gold-primary); margin-top:6px;">
-                                    ${atd.providencias ? `<span><strong>Providências:</strong> ${atd.providencias}</span>` : ''}
-                                    ${atd.providencias && atd.prazo ? ' • ' : ''}
-                                    ${atd.prazo ? `<span><strong>Prazo:</strong> ${atd.prazo}</span>` : ''}
-                                </div>
-                            ` : ''}
+                            ${atd.providencias || atd.prazo ? (() => {
+                                const prazoFmt = atd.prazo && /^\d{4}-\d{2}-\d{2}$/.test(atd.prazo)
+                                    ? atd.prazo.split('-').reverse().join('/')
+                                    : atd.prazo;
+                                return `
+                                    <div style="font-size:0.78rem; color:var(--gold-primary); margin-top:6px;">
+                                        ${atd.providencias ? `<span><strong>Providências:</strong> ${atd.providencias}</span>` : ''}
+                                        ${atd.providencias && atd.prazo ? ' • ' : ''}
+                                        ${atd.prazo ? `<span><strong>Prazo:</strong> ${prazoFmt}</span>` : ''}
+                                    </div>
+                                `;
+                            })() : ''}
                         </div>
                     `;
                 }).join('')}
