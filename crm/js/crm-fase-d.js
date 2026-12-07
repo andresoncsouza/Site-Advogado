@@ -531,7 +531,6 @@ function renderizarDocsClientePainel() {
             <div style="border:1px solid ${ativaDestino ? 'rgba(197,160,89,0.65)' : 'rgba(197,160,89,0.22)'}; border-radius:6px; margin-bottom:8px; background:rgba(10,17,24,0.5);">
                 <div onclick="alternarPastaCliente('${chavePasta}')" style="cursor:pointer; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
                     <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-                        <i class="fa-solid ${aberta ? 'fa-chevron-down' : 'fa-chevron-right'}" style="color:var(--gold-primary); font-size:0.75rem; width:12px;"></i>
                         <i class="fa-solid ${aberta ? 'fa-folder-open' : 'fa-folder'}" style="color:var(--gold-primary);"></i>
                         <strong style="font-size:0.86rem; color:${ativaDestino ? 'var(--gold-primary)' : 'var(--text-light)'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${g.nome}</strong>
                     </div>
@@ -546,7 +545,6 @@ function renderizarDocsClientePainel() {
             </div>
         `;
     }).join('');
-
     container.innerHTML = barraPastas + htmlPastas;
 }
 
