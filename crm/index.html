@@ -30,7 +30,6 @@
             <li class="nav-item" data-view="protocolos"><i class="fa-solid fa-file-signature"></i> Protocolos</li>
             <li class="nav-item" data-view="demandas"><i class="fa-solid fa-briefcase"></i> Demandas Jurídicas</li>
             <li class="nav-item" data-view="processos"><i class="fa-solid fa-gavel"></i> Processos</li>
-            <li class="nav-item" data-view="documentos"><i class="fa-solid fa-folder-open"></i> Documentos</li>
             <li class="nav-item" data-view="auditoria"><i class="fa-solid fa-shield-halved"></i> Auditoria</li>
             <li class="nav-item" data-view="usuarios" id="menuUsuarios"><i class="fa-solid fa-user-gear"></i> Usuários</li>
         </ul>
@@ -134,7 +133,7 @@
                     </div>
 
                     <div class="doc-workspace">
-                        <!-- LADO ESQUERDO: LISTA NUMERADA DE PDFs DO CLIENTE -->
+                        <!-- LADO ESQUERDO: PASTAS E PDFs DO CLIENTE -->
                         <div class="panel-card doc-sidebar-panel">
                             <h3 style="margin:0 0 10px 0; font-size:0.95rem; color:var(--gold-primary);">Documentos do Cliente</h3>
                             <input type="text" id="filtroDocCliTexto" class="form-control" placeholder="Filtrar documentos..." style="margin-bottom:10px;">
@@ -278,59 +277,13 @@
                 </div>
             </section>
 
-            <!-- 7. DOCUMENTOS (COFRE PRIVADO) -->
-            <!-- 7. DOCUMENTOS (COFRE PRIVADO COM LEITOR INTEGRADO) -->
-            <section class="view-section" id="view-documentos">
-                <div class="page-header">
-                    <h1>Documentos</h1>
-                    <button class="btn btn-gold" onclick="abrirModalDocumento()"><i class="fa-solid fa-cloud-arrow-up"></i> Enviar PDF</button>
-                </div>
-
-                <div class="doc-workspace">
-                    <!-- LADO ESQUERDO: FILTROS E LISTA DE ARQUIVOS -->
-                    <div class="panel-card doc-sidebar-panel">
-                        <input type="text" id="filtroDocTexto" class="form-control" placeholder="Buscar arquivo ou cliente..." style="margin-bottom: 10px;">
-                        <select id="filtroDocCategoria" class="form-control">
-                            <option value="">Todas as Categorias</option>
-                            <option value="Procuração">Procuração</option>
-                            <option value="Contrato">Contrato</option>
-                            <option value="Documentos Pessoais">Documentos Pessoais (RG/CPF)</option>
-                            <option value="Comprovante">Comprovante de Residência</option>
-                            <option value="Petição / Peça">Petição / Peça Processual</option>
-                            <option value="Decisão / Sentença">Decisão / Sentença</option>
-                            <option value="Outros">Outros</option>
-                        </select>
-                        <div id="listaDocumentosLateral" class="doc-list-container">
-                            <div class="empty-state">Nenhum documento encontrado.</div>
-                        </div>
-                    </div>
-
-                    <!-- LADO DIREITO: BOTÕES NO TOPO + LEITOR DE PDF -->
-                    <div class="panel-card doc-viewer-panel">
-                        <div class="doc-viewer-toolbar">
-                            <div class="doc-viewer-info">
-                                <h3 id="viewerDocTitulo">Selecione um documento</h3>
-                                <small id="viewerDocMeta">Clique em um arquivo à esquerda para ler aqui no painel.</small>
-                            </div>
-                            <div class="doc-viewer-actions" id="viewerDocAcoes"></div>
-                        </div>
-                        <div class="doc-viewer-body" id="viewerDocContainer">
-                            <div class="empty-state">
-                                <i class="fa-regular fa-file-pdf" style="font-size: 2.5rem; margin-bottom: 10px; display: block; color: var(--gold-primary);"></i>
-                                Nenhum PDF aberto no momento.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- 8. AUDITORIA -->
+            <!-- 7. AUDITORIA -->
             <section class="view-section" id="view-auditoria">
                 <div class="page-header"><h1>Histórico e Auditoria</h1></div>
                 <div class="panel-card"><div id="listaAuditoria" class="empty-state">Carregando registros imutáveis...</div></div>
             </section>
 
-            <!-- 9. USUÁRIOS E PERMISSÕES -->
+            <!-- 8. USUÁRIOS E PERMISSÕES -->
             <section class="view-section" id="view-usuarios">
                 <div class="page-header"><h1>Usuários e Permissões</h1></div>
                 <div class="panel-card">
@@ -499,7 +452,8 @@
             </form>
         </div>
     </div>
-<!-- MODAL: UPLOAD DE DOCUMENTO -->
+
+    <!-- MODAL: UPLOAD DE DOCUMENTO -->
     <div class="modal-backdrop" id="modalDocumento">
         <div class="modal-box" style="max-width: 560px;">
             <div class="modal-header">
@@ -526,7 +480,7 @@
                     </div>
                     <div class="form-group form-full">
                         <label>Arquivo (apenas PDF) *</label>
-<input type="file" id="doc_arquivo" class="form-control" required accept=".pdf,application/pdf">
+                        <input type="file" id="doc_arquivo" class="form-control" required accept=".pdf,application/pdf">
                     </div>
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
