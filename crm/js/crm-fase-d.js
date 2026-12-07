@@ -90,8 +90,6 @@ function alternarPastaCliente(chavePasta) {
 
 function selecionarPastaDestino(nomePasta) {
     pastaAtivaClientePainel = nomePasta;
-    const chave = `${clientePainelAtualId || 'sem-cliente'}::${nomePasta.toLowerCase()}`;
-    pastasExpandidasCliente.add(chave);
     renderizarDocsClientePainel();
 }
 
@@ -110,10 +108,9 @@ async function criarNovaPastaClienteAtual() {
 
     const pastaRegistrada = registrarPastaCliente(clientePainelAtualId, nomePasta);
     pastaAtivaClientePainel = pastaRegistrada;
-    pastasExpandidasCliente.add(`${clientePainelAtualId}::${pastaRegistrada.toLowerCase()}`);
 
     renderizarDocsClientePainel();
-    sincronizarSelectCategoriasComPastas();
+    sincronizarSelectCategoriasComPastas(clientePainelAtualId);
 }
 
 function sincronizarSelectCategoriasComPastas(clienteId = '') {
@@ -165,7 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const viewClientes = document.getElementById('view-clientes');
     if (viewClientes) {
         viewClientes.addEventListener('click', (e) => {
-            if (e.target.closest('button')) return; // Não interfere nos botões Ficha, Editar e Excluir
+            if (e.target.closest('button')) return;
             const tr = e.target.closest('tbody tr');
             if (!tr) return;
 
@@ -360,7 +357,6 @@ async function enviarDocumento(e) {
         if (categoria) {
             registrarPastaCliente(clienteId, categoria);
             pastaAtivaClientePainel = categoria;
-            pastasExpandidasCliente.add(`${clienteId}::${categoria.toLowerCase()}`);
         }
         await registrarLogManual('UPLOAD', 'documentos', clienteId, { arquivo: arquivo.name, categoria, pasta: categoria });
         fecharModal('modalDocumento');
@@ -407,6 +403,7 @@ async function excluirDocumento(id, caminhoStorage, nomeArquivo) {
 async function selecionarClienteParaPainel(clienteId) {
     clientePainelAtualId = clienteId;
     docClientePainelSelecionadoId = null;
+    pastasExpandidasCliente.clear();
 
     const painel = document.getElementById('painelClienteSelecionado');
     if (!painel) return;
@@ -545,6 +542,7 @@ function renderizarDocsClientePainel() {
             </div>
         `;
     }).join('');
+
     container.innerHTML = barraPastas + htmlPastas;
 }
 
