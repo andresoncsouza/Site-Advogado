@@ -24,17 +24,31 @@ document.addEventListener('DOMContentLoaded', () => {
 // MÓDULO ATENDIMENTOS
 // ============================================================================
 async function carregarAtendimentos() {
-    const { data, error } = await supabaseClient
-        .from('atendimentos')
-        .select('*, clientes(nome_razao_social, cpf_cnpj)')
-        .order('criado_em', { ascending: false });
+    const [resAtd, resPerfis] = await Promise.all([
+        supabaseClient
+            .from('atendimentos')
+            .select('*, clientes(nome_razao_social, cpf_cnpj)')
+            .order('criado_em', { ascending: false }),
+        supabaseClient
+            .from('perfis_usuarios')
+            .select('id, nome_completo')
+    ]);
 
-    if (error) {
-        alert('Erro ao carregar atendimentos: ' + error.message);
+    if (resAtd.error) {
+        alert('Erro ao carregar atendimentos: ' + resAtd.error.message);
         return;
     }
 
-    cacheAtendimentos = data || [];
+    const mapaUsuarios = {};
+    (resPerfis.data || []).forEach(u => {
+        mapaUsuarios[u.id] = u.nome_completo;
+    });
+
+    cacheAtendimentos = (resAtd.data || []).map(a => ({
+        ...a,
+        nome_responsavel: mapaUsuarios[a.responsavel_id] || (typeof usuarioAtual !== 'undefined' && a.responsavel_id === usuarioAtual?.id ? usuarioAtual.nome_completo : 'Equipe Jurídica')
+    }));
+
     renderizarTimelineAtendimentos();
 }
 
@@ -61,48 +75,58 @@ function renderizarTimelineAtendimentos() {
         return;
     }
 
-    container.innerHTML = filtrados.map(a => {
-        const dataRef = a.data_inicio || a.criado_em;
-        const dataFormatada = dataRef ? new Date(dataRef).toLocaleString('pt-BR') : '-';
-        const badgeClasse = a.status === 'concluido' ? 'badge-ativo' : (a.status === 'arquivado' ? 'badge-arquivado' : 'badge-inativo');
+    const gruposPorCliente = {};
+    filtrados.forEach(a => {
+        const cid = a.cliente_id || 'sem-cliente';
+        if (!gruposPorCliente[cid]) {
+            gruposPorCliente[cid] = {
+                cliente_id: cid,
+                nome_cliente: a.clientes?.nome_razao_social || 'Cliente não vinculado',
+                cpf_cnpj: a.clientes?.cpf_cnpj || '',
+                registros: []
+            };
+        }
+        gruposPorCliente[cid].registros.push(a);
+    });
+
+    const grupos = Object.values(gruposPorCliente);
+
+    container.innerHTML = grupos.map(g => {
+        const ultimo = g.registros[0];
+        const dataUltima = ultimo?.data_inicio || ultimo?.criado_em;
+        const dataUltimaFmt = dataUltima ? new Date(dataUltima).toLocaleString('pt-BR') : '-';
+        const qtd = g.registros.length;
 
         return `
-            <div onclick="visualizarAtendimento('${a.id}')" style="cursor:pointer; padding:16px; border:1px solid rgba(197,160,89,0.25); border-radius:6px; margin-bottom:12px; background:rgba(10,17,24,0.45); transition:border-color 0.2s;">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
+            <div onclick="visualizarAtendimento('${ultimo.id}')" style="cursor:pointer; padding:16px; border:1px solid rgba(197,160,89,0.28); border-radius:6px; margin-bottom:12px; background:rgba(10,17,24,0.55); transition:border-color 0.2s;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
                     <div>
-                        <strong style="color:var(--gold-primary); font-size:0.98rem;">${a.assunto || 'Sem assunto'}</strong>
-                        <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">
-                            Cliente: <strong style="color:var(--text-light);">${a.clientes?.nome_razao_social || 'Cliente não vinculado'}</strong> • Área: ${a.area_juridica || '-'} • Canal: ${a.modalidade || '-'}
+                        <strong style="color:var(--gold-primary); font-size:1.02rem;">${g.nome_cliente}</strong>
+                        ${g.cpf_cnpj ? `<span style="font-size:0.8rem; color:var(--text-muted); margin-left:8px;">(${g.cpf_cnpj})</span>` : ''}
+                        <div style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">
+                            Último assunto: <strong style="color:var(--text-light);">${ultimo.assunto || '-'}</strong> • Área: ${ultimo.area_juridica || '-'} • Registrado por: <strong style="color:var(--text-light);">${ultimo.nome_responsavel}</strong>
                         </div>
                     </div>
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span class="badge ${badgeClasse}">${(a.status || 'aberto').replace('_', ' ')}</span>
-                        <small style="color:var(--text-muted);">${dataFormatada}</small>
-                        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); visualizarAtendimento('${a.id}')" title="Visualizar Atendimento">
-                            <i class="fa-solid fa-eye"></i>
-                        </button>
-                        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); editarAtendimento('${a.id}')" title="Editar Atendimento">
-                            <i class="fa-solid fa-pen"></i>
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span class="badge badge-ativo">${qtd} ${qtd === 1 ? 'registro' : 'registros'}</span>
+                        <small style="color:var(--text-muted);">Último: ${dataUltimaFmt}</small>
+                        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); abrirModalAtendimento('${g.cliente_id}')" title="Novo registro para este cliente">
+                            <i class="fa-solid fa-plus"></i>
                         </button>
                     </div>
                 </div>
-                ${a.relato_cliente ? `<p style="font-size:0.84rem; color:var(--text-light); margin:6px 0;"><strong>Relato / Comentário:</strong> ${a.relato_cliente}</p>` : ''}
-                ${a.orientacoes_juridicas ? `<p style="font-size:0.84rem; color:var(--text-muted); margin:6px 0;"><strong>Orientações:</strong> ${a.orientacoes_juridicas}</p>` : ''}
-                ${a.providencias || a.prazo ? `
-                    <div style="font-size:0.78rem; color:var(--gold-primary); margin-top:8px;">
-                        ${a.providencias ? `<span><strong>Providências:</strong> ${a.providencias}</span>` : ''}
-                        ${a.providencias && a.prazo ? ' • ' : ''}
-                        ${a.prazo ? `<span><strong>Prazo:</strong> ${a.prazo}</span>` : ''}
-                    </div>
-                ` : ''}
             </div>
         `;
     }).join('');
 }
 
 function visualizarAtendimento(id) {
-    const atd = cacheAtendimentos.find(x => x.id === id);
-    if (!atd) return;
+    const ref = cacheAtendimentos.find(x => x.id === id);
+    if (!ref) return;
+
+    const historicoCliente = cacheAtendimentos
+        .filter(x => x.cliente_id === ref.cliente_id)
+        .sort((a, b) => new Date(b.data_inicio || b.criado_em) - new Date(a.data_inicio || a.criado_em));
 
     let modal = document.getElementById('modalDetalhesAtendimento');
     if (!modal) {
@@ -112,42 +136,59 @@ function visualizarAtendimento(id) {
         document.body.appendChild(modal);
     }
 
-    const dataRef = atd.data_inicio || atd.criado_em;
-    const dataFormatada = dataRef ? new Date(dataRef).toLocaleString('pt-BR') : '-';
+    const nomeCliente = ref.clientes?.nome_razao_social || 'Cliente não vinculado';
 
     modal.innerHTML = `
-        <div class="modal-box" style="max-width: 720px;">
+        <div class="modal-box" style="max-width: 780px; max-height: 88vh; overflow-y: auto;">
             <div class="modal-header">
-                <h2>Detalhes do Atendimento</h2>
+                <div>
+                    <h2 style="margin:0;">Histórico de Atendimentos — ${nomeCliente}</h2>
+                    <small style="color:var(--text-muted);">${historicoCliente.length} ${historicoCliente.length === 1 ? 'atendimento registrado' : 'atendimentos registrados'}</small>
+                </div>
                 <button class="close-modal" onclick="fecharModal('modalDetalhesAtendimento')">&times;</button>
             </div>
-            <div class="form-grid" style="font-size:0.88rem; margin-bottom:16px;">
-                <div class="form-full"><strong>Assunto:</strong> <span style="color:var(--gold-primary);">${atd.assunto || '-'}</span></div>
-                <div><strong>Cliente:</strong> ${atd.clientes?.nome_razao_social || '-'}</div>
-                <div><strong>Área Jurídica:</strong> ${atd.area_juridica || '-'}</div>
-                <div><strong>Modalidade:</strong> ${atd.modalidade || '-'}</div>
-                <div><strong>Status:</strong> ${(atd.status || 'aberto').replace('_', ' ')}</div>
-                <div><strong>Data / Hora:</strong> ${dataFormatada}</div>
-                <div><strong>Prazo:</strong> ${atd.prazo || 'Não definido'}</div>
+
+            <div style="display:flex; flex-direction:column; gap:14px; margin-top:14px;">
+                ${historicoCliente.map((atd, index) => {
+                    const dataRef = atd.data_inicio || atd.criado_em;
+                    const dataFormatada = dataRef ? new Date(dataRef).toLocaleString('pt-BR') : '-';
+                    const badgeClasse = atd.status === 'concluido' ? 'badge-ativo' : (atd.status === 'arquivado' ? 'badge-arquivado' : 'badge-inativo');
+
+                    return `
+                        <div style="padding:14px 16px; background:rgba(10,17,24,0.68); border:1px solid rgba(197,160,89,0.25); border-left:3px solid var(--gold-primary); border-radius:6px; font-size:0.86rem;">
+                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                                <div>
+                                    <strong style="color:var(--gold-primary); font-size:0.95rem;">#${historicoCliente.length - index} • ${atd.assunto || 'Sem assunto'}</strong>
+                                    <div style="font-size:0.79rem; color:var(--text-muted); margin-top:2px;">
+                                        Registrado por: <strong style="color:var(--text-light);">${atd.nome_responsavel}</strong> • ${dataFormatada} • ${atd.modalidade || '-'} (${atd.area_juridica || '-'})
+                                    </div>
+                                </div>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <span class="badge ${badgeClasse}">${(atd.status || 'aberto').replace('_', ' ')}</span>
+                                    <button class="btn btn-outline btn-sm" onclick="fecharModal('modalDetalhesAtendimento'); editarAtendimento('${atd.id}')" title="Editar este registro">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            ${atd.relato_cliente ? `<div style="margin-top:6px; white-space:pre-wrap; color:var(--text-light);"><strong style="color:var(--gold-primary);">Relato / Comentário:</strong> ${atd.relato_cliente}</div>` : ''}
+                            ${atd.orientacoes_juridicas ? `<div style="margin-top:6px; white-space:pre-wrap; color:var(--text-light);"><strong style="color:var(--gold-primary);">Orientações:</strong> ${atd.orientacoes_juridicas}</div>` : ''}
+                            ${atd.providencias || atd.prazo ? `
+                                <div style="margin-top:8px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.08); font-size:0.8rem; color:var(--text-muted);">
+                                    ${atd.providencias ? `<span><strong style="color:var(--text-light);">Providências:</strong> ${atd.providencias}</span>` : ''}
+                                    ${atd.providencias && atd.prazo ? ' • ' : ''}
+                                    ${atd.prazo ? `<span><strong style="color:var(--text-light);">Prazo:</strong> ${atd.prazo}</span>` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('')}
             </div>
-            <div style="display:flex; flex-direction:column; gap:12px; font-size:0.86rem;">
-                <div style="padding:12px; background:rgba(10,17,24,0.6); border:1px solid var(--border-color); border-radius:4px;">
-                    <strong style="color:var(--gold-primary); display:block; margin-bottom:4px;">Relato do Cliente / Comentários</strong>
-                    <div style="white-space:pre-wrap; color:var(--text-light);">${atd.relato_cliente || 'Nenhum relato registrado.'}</div>
-                </div>
-                <div style="padding:12px; background:rgba(10,17,24,0.6); border:1px solid var(--border-color); border-radius:4px;">
-                    <strong style="color:var(--gold-primary); display:block; margin-bottom:4px;">Orientações Jurídicas</strong>
-                    <div style="white-space:pre-wrap; color:var(--text-light);">${atd.orientacoes_juridicas || 'Nenhuma orientação registrada.'}</div>
-                </div>
-                <div style="padding:12px; background:rgba(10,17,24,0.6); border:1px solid var(--border-color); border-radius:4px;">
-                    <strong style="color:var(--gold-primary); display:block; margin-bottom:4px;">Providências</strong>
-                    <div style="white-space:pre-wrap; color:var(--text-light);">${atd.providencias || 'Nenhuma providência registrada.'}</div>
-                </div>
-            </div>
-            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
                 <button type="button" class="btn btn-outline" onclick="fecharModal('modalDetalhesAtendimento')">Fechar</button>
-                <button type="button" class="btn btn-gold" onclick="fecharModal('modalDetalhesAtendimento'); editarAtendimento('${atd.id}')">
-                    <i class="fa-solid fa-pen"></i> Editar Registro
+                <button type="button" class="btn btn-gold" onclick="fecharModal('modalDetalhesAtendimento'); abrirModalAtendimento('${ref.cliente_id}')">
+                    <i class="fa-solid fa-plus"></i> Novo Registro neste Cliente
                 </button>
             </div>
         </div>
