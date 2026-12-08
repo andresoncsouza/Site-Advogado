@@ -258,15 +258,23 @@
                 <div class="panel-card">
                     <div class="filters-bar">
                         <input type="text" id="filtroProcTexto" class="form-control" style="flex:1; min-width:220px;" placeholder="Pesquisar por nº CNJ, cliente, tribunal ou parte contrária...">
+                        <select id="filtroProcAdvogado" class="form-control">
+                            <option value="">Todos os Advogados</option>
+                            <option value="Andreson Costa">Andreson Costa</option>
+                            <option value="Karoline Conde">Karoline Conde</option>
+                            <option value="Eduardo Corsino">Eduardo Corsino</option>
+                        </select>
                     </div>
                     <div class="table-responsive">
                         <table>
                             <thead>
                                 <tr>
-                                    <th>Número CNJ / Tipo</th>
+                                    <th>Número CNJ / Classe</th>
                                     <th>Cliente</th>
-                                    <th>Tribunal / Vara</th>
-                                    <th>Parte Contrária</th>
+                                    <th>Advogado</th>
+                                    <th>Tribunal / Órgão</th>
+                                    <th>Prazo / Audiência</th>
+                                    <th>Último Movimento (CNJ)</th>
                                     <th>Status</th>
                                     <th>Ações</th>
                                 </tr>
@@ -433,7 +441,15 @@
             <form id="formProcesso">
                 <input type="hidden" id="proc_id">
                 <div class="form-grid">
-                    <div class="form-group form-full"><label>Cliente *</label><select id="proc_cliente_id" class="form-control" required></select></div>
+                    <div class="form-group" style="grid-column: span 2;"><label>Cliente *</label><select id="proc_cliente_id" class="form-control" required></select></div>
+                    <div class="form-group">
+                        <label>Advogado Responsável *</label>
+                        <select id="proc_advogado" class="form-control" required>
+                            <option value="Andreson Costa">Andreson Costa</option>
+                            <option value="Karoline Conde">Karoline Conde</option>
+                            <option value="Eduardo Corsino">Eduardo Corsino</option>
+                        </select>
+                    </div>
                     <div class="form-group"><label>Tipo *</label><select id="proc_tipo" class="form-control" required><option value="judicial">Judicial</option><option value="administrativo">Administrativo</option></select></div>
                     <div class="form-group" style="grid-column: span 2;"><label>Número CNJ / Processo *</label><input type="text" id="proc_cnj" class="form-control" required placeholder="0000000-00.2026.8.16.0001"></div>
                     <div class="form-group"><label>Tribunal / Órgão</label><input type="text" id="proc_tribunal" class="form-control" placeholder="Ex: TJPR, TRF4, TRT9"></div>
@@ -442,6 +458,8 @@
                     <div class="form-group"><label>Área Jurídica *</label><input type="text" id="proc_area" class="form-control" required placeholder="Ex: Penal"></div>
                     <div class="form-group"><label>Parte Contrária</label><input type="text" id="proc_parte" class="form-control"></div>
                     <div class="form-group"><label>Data de Distribuição</label><input type="date" id="proc_distribuicao" class="form-control"></div>
+                    <div class="form-group"><label>Próximo Prazo</label><input type="date" id="proc_proximo_prazo" class="form-control"></div>
+                    <div class="form-group"><label>Data/Hora Audiência</label><input type="datetime-local" id="proc_data_audiencia" class="form-control"></div>
                     <div class="form-group"><label>Status</label><input type="text" id="proc_status" class="form-control" value="Em andamento"></div>
                     <div class="form-group form-full"><label>Observações</label><textarea id="proc_obs" class="form-control" rows="3"></textarea></div>
                 </div>
@@ -450,6 +468,18 @@
                     <button type="submit" class="btn btn-gold">Salvar Processo</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL: MOVIMENTAÇÕES CNJ (DATAJUD) -->
+    <div class="modal-backdrop" id="modalMovimentosCNJ">
+        <div class="modal-box" style="max-width: 780px;">
+            <div class="modal-header">
+                <h2 id="tituloMovimentosCNJ">Movimentações CNJ (Datajud)</h2>
+                <button class="close-modal" onclick="fecharModal('modalMovimentosCNJ')">&times;</button>
+            </div>
+            <div id="resumoMetadadosCNJ" style="margin-bottom: 14px; font-size: 0.84rem; color: var(--text-muted);"></div>
+            <div id="listaMovimentosCNJ" style="max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;"></div>
         </div>
     </div>
 
