@@ -53,17 +53,32 @@ function configurarNavegacao() {
 // ============================================================================
 // DASHBOARD REAL
 // ============================================================================
+let chartDemandasInstance = null;
+let cacheDemandasDashboard = [];
+let areaMacroSelecionadaGrafico = null;
+
+function separarAreaESubarea(areaRaw, nomeDemandaRaw) {
+    const areaLimpa = String(areaRaw || 'Não informada').trim();
+    const partes = areaLimpa.split(/\s*[-/–]\s*/);
+    const macro = partes[0].trim() || 'Não informada';
+    const subarea = partes.length > 1
+        ? partes.slice(1).join(' - ').trim()
+        : String(nomeDemandaRaw || 'Geral').trim();
+    return { macro, subarea };
+}
+
 async function carregarDashboard() {
     const inicioMes = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
 
-    const [cliTotal, cliAtivos, atdMes, prot, dem, docs, logs] = await Promise.all([
+    const [cliTotal, cliAtivos, atdMes, prot, dem, docs, logs, todasDemandas] = await Promise.all([
         supabaseClient.from('clientes').select('id', { count: 'exact', head: true }),
         supabaseClient.from('clientes').select('id', { count: 'exact', head: true }).eq('status', 'ativo'),
         supabaseClient.from('atendimentos').select('id', { count: 'exact', head: true }).gte('criado_em', inicioMes),
         supabaseClient.from('protocolos').select('id', { count: 'exact', head: true }),
         supabaseClient.from('demandas').select('id', { count: 'exact', head: true }).eq('status', 'em_andamento'),
         supabaseClient.from('documentos').select('id', { count: 'exact', head: true }),
-        supabaseClient.from('auditoria_logs').select('acao, entidade, criado_em').order('criado_em', { ascending: false }).limit(8)
+        supabaseClient.from('auditoria_logs').select('acao, entidade, criado_em').order('criado_em', { ascending: false }).limit(8),
+        supabaseClient.from('demandas').select('id, nome_demanda, area_direito, status, prazo, clientes(nome_razao_social)')
     ]);
 
     document.getElementById('kpiClientesTotal').textContent = cliTotal.count || 0;
@@ -72,6 +87,9 @@ async function carregarDashboard() {
     document.getElementById('kpiProtocolos').textContent = prot.count || 0;
     document.getElementById('kpiDemandas').textContent = dem.count || 0;
     document.getElementById('kpiDocumentos').textContent = docs.count || 0;
+
+    cacheDemandasDashboard = todasDemandas.data || [];
+    renderizarGraficoDemandas(areaMacroSelecionadaGrafico);
 
     const divLogs = document.getElementById('dashboardAtividades');
     if (!logs.data || logs.data.length === 0) {
@@ -86,6 +104,137 @@ async function carregarDashboard() {
             <span style="color:var(--text-muted)">${new Date(l.criado_em).toLocaleString('pt-BR')}</span>
         </div>
     `).join('');
+}
+
+function voltarGraficoDemandas() {
+    areaMacroSelecionadaGrafico = null;
+    renderizarGraficoDemandas(null);
+}
+
+function renderizarGraficoDemandas(areaMacroFiltro = null) {
+    const canvas = document.getElementById('graficoDemandasCanvas');
+    const titulo = document.getElementById('tituloGraficoDemandas');
+    const subtitulo = document.getElementById('subtituloGraficoDemandas');
+    const btnVoltar = document.getElementById('btnVoltarGraficoDemandas');
+    const detalheEl = document.getElementById('detalheDemandasGrafico');
+    if (!canvas || typeof Chart === 'undefined') return;
+
+    if (chartDemandasInstance) {
+        chartDemandasInstance.destroy();
+        chartDemandasInstance = null;
+    }
+
+    const agrupado = {};
+    let listaDetalhe = [];
+
+    if (!areaMacroFiltro) {
+        if (titulo) titulo.textContent = 'Demandas por Área do Direito';
+        if (subtitulo) subtitulo.textContent = 'Clique em uma barra para ramificar e ver as áreas/demandas específicas';
+        if (btnVoltar) btnVoltar.style.display = 'none';
+        if (detalheEl) detalheEl.innerHTML = '';
+
+        cacheDemandasDashboard.forEach(d => {
+            const { macro } = separarAreaESubarea(d.area_direito, d.nome_demanda);
+            agrupado[macro] = (agrupado[macro] || 0) + 1;
+        });
+    } else {
+        if (titulo) titulo.textContent = `Detalhamento: ${areaMacroFiltro}`;
+        if (subtitulo) subtitulo.textContent = 'Subáreas e demandas específicas vinculadas a esta área';
+        if (btnVoltar) btnVoltar.style.display = 'inline-flex';
+
+        listaDetalhe = cacheDemandasDashboard.filter(d => {
+            const { macro } = separarAreaESubarea(d.area_direito, d.nome_demanda);
+            return macro.toLowerCase() === areaMacroFiltro.toLowerCase();
+        });
+
+        listaDetalhe.forEach(d => {
+            const { subarea } = separarAreaESubarea(d.area_direito, d.nome_demanda);
+            agrupado[subarea] = (agrupado[subarea] || 0) + 1;
+        });
+
+        if (detalheEl) {
+            if (listaDetalhe.length === 0) {
+                detalheEl.innerHTML = '<div class="empty-state">Nenhuma demanda específica encontrada.</div>';
+            } else {
+                detalheEl.innerHTML = `
+                    <div style="border-top:1px solid rgba(197,160,89,0.22); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
+                        ${listaDetalhe.map(d => {
+                            const statusFmt = (d.status || 'novo').replace(/_/g, ' ');
+                            const prazoFmt = d.prazo ? String(d.prazo).slice(0, 10).split('-').reverse().join('/') : '-';
+                            return `
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; border-radius:6px; background:rgba(10,17,24,0.55); border-left:3px solid var(--gold-primary); font-size:0.84rem;">
+                                    <div>
+                                        <strong style="color:var(--gold-primary);">${d.nome_demanda || '-'}</strong>
+                                        <div style="color:var(--text-muted); font-size:0.78rem;">${d.clientes?.nome_razao_social || 'Sem cliente'} • Área: ${d.area_direito || '-'}</div>
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:10px;">
+                                        <span style="font-size:0.78rem; color:var(--text-muted);">Prazo: ${prazoFmt}</span>
+                                        <span class="badge badge-inativo">${statusFmt}</span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }
+        }
+    }
+
+    const labels = Object.keys(agrupado);
+    const valores = Object.values(agrupado);
+
+    if (labels.length === 0) {
+        if (detalheEl) {
+            detalheEl.innerHTML = '<div class="empty-state">Nenhuma demanda cadastrada ainda para exibir no gráfico.</div>';
+        }
+        return;
+    }
+
+    chartDemandasInstance = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: 'Quantidade de Demandas',
+                data: valores,
+                backgroundColor: areaMacroFiltro ? 'rgba(218, 179, 102, 0.88)' : 'rgba(197, 160, 89, 0.78)',
+                borderColor: '#c5a059',
+                borderWidth: 1,
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            onClick: (_, elements) => {
+                if (!areaMacroFiltro && elements.length > 0) {
+                    const idx = elements[0].index;
+                    const areaClicada = labels[idx];
+                    areaMacroSelecionadaGrafico = areaClicada;
+                    renderizarGraficoDemandas(areaClicada);
+                }
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => `${ctx.parsed.y} ${ctx.parsed.y === 1 ? 'demanda' : 'demandas'}`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: { color: '#d4d8dd' },
+                    grid: { color: 'rgba(255,255,255,0.05)' }
+                },
+                y: {
+                    beginAtZero: true,
+                    ticks: { color: '#d4d8dd', stepSize: 1 },
+                    grid: { color: 'rgba(255,255,255,0.08)' }
+                }
+            }
+        }
+    });
 }
 
 // ============================================================================
