@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/crm.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
@@ -72,6 +73,27 @@
                     <div class="kpi-card"><div><span>Demandas em Andamento</span><h3 id="kpiDemandas">0</h3></div><i class="fa-solid fa-briefcase"></i></div>
                     <div class="kpi-card"><div><span>Documentos</span><h3 id="kpiDocumentos">0</h3></div><i class="fa-solid fa-folder-open"></i></div>
                 </div>
+                <div class="panel-card">
+                    <div class="panel-card" style="margin-bottom: 20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom: 14px;">
+                        <div>
+                            <h3 id="tituloGraficoDemandas" style="font-family: var(--font-title); font-size: 1.5rem; margin: 0; color: var(--gold-primary);">
+                                Demandas por Área do Direito
+                            </h3>
+                            <small id="subtituloGraficoDemandas" style="color: var(--text-muted);">
+                                Clique em uma barra para ramificar e ver as áreas/demandas específicas
+                            </small>
+                        </div>
+                        <button type="button" id="btnVoltarGraficoDemandas" class="btn btn-outline btn-sm" style="display:none;" onclick="voltarGraficoDemandas()">
+                            <i class="fa-solid fa-arrow-left"></i> Voltar para Áreas
+                        </button>
+                    </div>
+                    <div style="position: relative; height: 300px; width: 100%;">
+                        <canvas id="graficoDemandasCanvas"></canvas>
+                    </div>
+                    <div id="detalheDemandasGrafico" style="margin-top: 16px;"></div>
+                </div>
+
                 <div class="panel-card">
                     <h3 style="font-family: var(--font-title); font-size: 1.5rem; margin-bottom: 14px; color: var(--gold-primary);">Últimas Atividades Registradas</h3>
                     <div id="dashboardAtividades" class="empty-state">Nenhuma atividade registrada ainda.</div>
