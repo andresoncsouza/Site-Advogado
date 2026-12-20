@@ -3,6 +3,7 @@
 
 let cacheAtendimentos = [];
 let cacheProtocolos = [];
+let cacheDemandas = [];
 let cacheProcessos = [];
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -11,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const view = item.dataset.view;
             if (view === 'atendimentos') await carregarAtendimentos();
             if (view === 'protocolos') await carregarProtocolos();
+            if (view === 'demandas') await carregarDemandas();
             if (view === 'processos') await carregarProcessos();
         });
     });
@@ -20,6 +22,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('formAtendimento')?.addEventListener('submit', salvarAtendimento);
 
     document.getElementById('filtroProtTexto')?.addEventListener('input', renderizarTabelaProtocolos);
+
+    document.getElementById('filtroDemTexto')?.addEventListener('input', renderizarTabelaDemandas);
+    document.getElementById('filtroDemStatus')?.addEventListener('change', renderizarTabelaDemandas);
+    document.getElementById('formDemanda')?.addEventListener('submit', salvarDemanda);
 
     document.getElementById('filtroProcTexto')?.addEventListener('input', renderizarProcessos);
     document.getElementById('filtroProcAdvogado')?.addEventListener('change', renderizarProcessos);
@@ -504,6 +510,227 @@ function imprimirComprovanteProtocolo(id) {
         </html>
     `);
     janela.document.close();
+}
+
+// ============================================================================
+// MÓDULO DEMANDAS JURÍDICAS
+// ============================================================================
+async function carregarDemandas() {
+    const tbody = document.getElementById('tabelaDemandasBody');
+    if (!tbody) return;
+
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Carregando demandas...</td></tr>';
+
+    const { data, error } = await supabaseClient
+        .from('demandas')
+        .select('*, clientes(nome_razao_social, cpf_cnpj)')
+        .order('criado_em', { ascending: false });
+
+    if (error) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Erro ao carregar demandas: ${error.message}</td></tr>`;
+        return;
+    }
+
+    cacheDemandas = data || [];
+    renderizarTabelaDemandas();
+}
+
+function renderizarTabelaDemandas() {
+    const tbody = document.getElementById('tabelaDemandasBody');
+    if (!tbody) return;
+
+    const texto = (document.getElementById('filtroDemTexto')?.value || '').trim().toLowerCase();
+    const status = (document.getElementById('filtroDemStatus')?.value || '').trim();
+
+    const filtrados = cacheDemandas.filter(d => {
+        const nomeCliente = (d.clientes?.nome_razao_social || '').toLowerCase();
+        const matchTexto = !texto ||
+            (d.nome_demanda || '').toLowerCase().includes(texto) ||
+            nomeCliente.includes(texto) ||
+            (d.area_direito || '').toLowerCase().includes(texto) ||
+            (d.descricao || '').toLowerCase().includes(texto);
+        const matchStatus = !status || d.status === status;
+        return matchTexto && matchStatus;
+    });
+
+    if (filtrados.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhuma demanda jurídica encontrada com os filtros atuais.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = filtrados.map(d => {
+        const prazoFmt = formatarPrazoBR(d.prazo) || '-';
+        const statusLabel = (d.status || 'novo').replace(/_/g, ' ');
+        const badgeClasse = d.status === 'concluido'
+            ? 'badge-ativo'
+            : (d.status === 'arquivado' ? 'badge-arquivado' : 'badge-inativo');
+        const ehAdmin = typeof usuarioAtual !== 'undefined' &&
+            String(usuarioAtual?.perfil || usuarioAtual?.role || '').toLowerCase() === 'administrador';
+
+        return `
+            <tr>
+                <td>
+                    <strong style="color:var(--gold-primary); font-size:0.88rem;">${d.nome_demanda || '-'}</strong>
+                    ${d.proximas_providencias ? `<div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${d.proximas_providencias}</div>` : ''}
+                </td>
+                <td>${d.clientes?.nome_razao_social || '-'}</td>
+                <td>${d.area_direito || '-'}</td>
+                <td>${prazoFmt}</td>
+                <td><span class="badge ${badgeClasse}">${statusLabel}</span></td>
+                <td>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="editarDemanda('${d.id}')" title="Editar demanda">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        ${ehAdmin ? `
+                            <button type="button" class="btn btn-danger btn-sm" onclick="excluirDemanda('${d.id}')" title="Excluir demanda (Administrador)">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function popularSelectClientesDemanda(clienteSelecionado = '') {
+    const select = document.getElementById('dem_cliente_id');
+    if (!select) return;
+
+    select.innerHTML = '<option value="">Carregando clientes...</option>';
+
+    const { data, error } = await supabaseClient
+        .from('clientes')
+        .select('id, nome_razao_social, cpf_cnpj')
+        .order('nome_razao_social', { ascending: true });
+
+    if (error) {
+        select.innerHTML = '<option value="">Erro ao carregar clientes</option>';
+        return;
+    }
+
+    select.innerHTML = '<option value="">Selecione um cliente...</option>' +
+        (data || []).map(c => `<option value="${c.id}">${c.nome_razao_social} (${c.cpf_cnpj})</option>`).join('');
+
+    if (clienteSelecionado) {
+        select.value = clienteSelecionado;
+    }
+}
+
+async function abrirModalDemanda(clienteIdPreSelecionado = '') {
+    const form = document.getElementById('formDemanda');
+    if (!form) return;
+
+    form.reset();
+    document.getElementById('dem_id').value = '';
+    document.getElementById('dem_status').value = 'novo';
+    document.getElementById('modalDemandaTitulo').textContent = 'Nova Demanda Jurídica';
+    await popularSelectClientesDemanda(clienteIdPreSelecionado);
+    document.getElementById('modalDemanda').classList.add('open');
+}
+
+async function editarDemanda(id) {
+    const dem = cacheDemandas.find(x => x.id === id);
+    if (!dem) return;
+
+    document.getElementById('modalDemandaTitulo').textContent = 'Editar Demanda Jurídica';
+    document.getElementById('dem_id').value = dem.id;
+    await popularSelectClientesDemanda(dem.cliente_id);
+
+    document.getElementById('dem_nome').value = dem.nome_demanda || '';
+    document.getElementById('dem_area').value = dem.area_direito || '';
+    document.getElementById('dem_status').value = dem.status || 'novo';
+    document.getElementById('dem_prazo').value = dem.prazo ? String(dem.prazo).slice(0, 10) : '';
+    document.getElementById('dem_descricao').value = dem.descricao || '';
+    document.getElementById('dem_providencias').value = dem.proximas_providencias || '';
+
+    document.getElementById('modalDemanda').classList.add('open');
+}
+
+async function salvarDemanda(e) {
+    e.preventDefault();
+
+    const id = document.getElementById('dem_id').value;
+    const clienteId = document.getElementById('dem_cliente_id').value;
+    const nomeDemanda = document.getElementById('dem_nome').value.trim();
+    const areaDireito = document.getElementById('dem_area').value.trim();
+
+    if (!clienteId || !nomeDemanda || !areaDireito) {
+        alert('Preencha os campos obrigatórios: Cliente, Nome da Demanda e Área do Direito.');
+        return;
+    }
+
+    const payload = {
+        cliente_id: clienteId,
+        nome_demanda: nomeDemanda,
+        area_direito: areaDireito,
+        status: document.getElementById('dem_status').value || 'novo',
+        prazo: document.getElementById('dem_prazo').value || null,
+        descricao: document.getElementById('dem_descricao').value.trim() || null,
+        proximas_providencias: document.getElementById('dem_providencias').value.trim() || null
+    };
+
+    let res;
+    if (id) {
+        res = await supabaseClient.from('demandas').update(payload).eq('id', id).select().single();
+    } else {
+        if (typeof usuarioAtual !== 'undefined' && usuarioAtual?.id) {
+            payload.responsavel_id = usuarioAtual.id;
+        }
+        res = await supabaseClient.from('demandas').insert(payload).select().single();
+    }
+
+    if (res.error) {
+        alert('Erro ao salvar demanda: ' + res.error.message);
+        return;
+    }
+
+    if (typeof registrarLogManual === 'function') {
+        await registrarLogManual(id ? 'UPDATE' : 'CREATE', 'demandas', res.data?.id || id, {
+            nome_demanda: nomeDemanda,
+            area_direito: areaDireito,
+            status: payload.status
+        });
+    }
+
+    fecharModal('modalDemanda');
+    await carregarDemandas();
+    if (typeof carregarDashboard === 'function') {
+        await carregarDashboard();
+    }
+}
+
+async function excluirDemanda(id) {
+    const ehAdmin = typeof usuarioAtual !== 'undefined' &&
+        String(usuarioAtual?.perfil || usuarioAtual?.role || '').toLowerCase() === 'administrador';
+
+    if (!ehAdmin) {
+        alert('Apenas o administrador pode excluir demandas jurídicas.');
+        return;
+    }
+
+    const dem = cacheDemandas.find(x => x.id === id);
+    const descricao = dem ? `"${dem.nome_demanda || 'Demanda'}"` : 'esta demanda';
+    if (!confirm(`Tem certeza que deseja excluir permanentemente ${descricao}?`)) return;
+
+    const { error } = await supabaseClient.from('demandas').delete().eq('id', id);
+    if (error) {
+        alert('Erro ao excluir demanda: ' + error.message);
+        return;
+    }
+
+    if (typeof registrarLogManual === 'function') {
+        await registrarLogManual('DELETE', 'demandas', id, {
+            nome_demanda: dem?.nome_demanda || null,
+            cliente_id: dem?.cliente_id || null
+        });
+    }
+
+    await carregarDemandas();
+    if (typeof carregarDashboard === 'function') {
+        await carregarDashboard();
+    }
 }
 
 // ============================================================================
